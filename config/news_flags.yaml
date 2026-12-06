@@ -1,0 +1,4 @@
+# Manual "own news" flags. A flagged symbol is never bought while the flag is active.
+# Example:
+#   - {symbol: CRWD, from: 2026-12-07, until: 2026-12-11, reason: "outage lawsuit"}
+flags: []

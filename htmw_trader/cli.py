@@ -1,0 +1,160 @@
+"""Command line: scan | trade | backtest | diagnose."""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import logging
+import os
+import sys
+from pathlib import Path
+
+from .config import ROOT, load_config
+from .sessions import ET, Calendar, now_et, to_et
+
+log = logging.getLogger("htmw_trader")
+
+
+def _now(arg):
+    return to_et(dt.datetime.fromisoformat(arg)) if arg else now_et()
+
+
+def _contests(cfg, key):
+    cs = [c for c in cfg["contests"] if c.get("enabled", True)]
+    return [c for c in cs if c["key"] == key] if key and key != "all" else cs
+
+
+def _summary(text: str):
+    print(text)
+    p = os.environ.get("GITHUB_STEP_SUMMARY")
+    if p:
+        with open(p, "a") as f:
+            f.write(text + "\n")
+
+
+def cmd_scan(cfg, a):
+    from .data import make_provider
+    from .report import plan_text, scanner_table
+    from .scanner import load_market, make_plan, scan
+    cal, now, prov = Calendar.from_config(cfg), _now(a.now), make_provider(cfg)
+    daily, intraday = load_market(cfg, prov)
+    for c in _contests(cfg, a.contest):
+        cands = scan(cfg, c, cal, prov, now, daily, intraday)
+        out = [f"## Scan — {c['name']} — {now:%Y-%m-%d %H:%M} ET ({cal.session_of(now)})", "",
+               scanner_table(cands, show_skips=a.all), ""]
+        for cand in cands:
+            if cand.status in ("ready", "watch") and cand.price:
+                plan, why = make_plan(cfg, c, cal, cand, now, a.equity, a.equity, 0)
+                out.append(plan_text(plan) + "\n" if plan else f"_{cand.symbol}: {why}_\n")
+        _summary("\n".join(out))
+    return 0
+
+
+def cmd_trade(cfg, a):
+    from .broker.paper import PaperBroker
+    from .data import make_provider
+    from .engine import Engine
+    from .state import State
+    cal, now, prov = Calendar.from_config(cfg), _now(a.now), make_provider(cfg)
+    mode = a.mode
+    if not cal.is_trading_day(now.date()) and mode != "paper":
+        _summary(f"{now:%Y-%m-%d} is not a trading day — nothing to do.")
+        return 0
+    state_dir = Path(a.state_dir)
+    rc = 0
+    for c in _contests(cfg, a.contest):
+        st = State.load(state_dir / mode if mode == "paper" else state_dir, c["key"])
+        try:
+            if mode == "paper":
+                from .scanner import load_market
+                _, intra = load_market(cfg, prov)
+                prices = {s: float(df["close"].iloc[-1]) for s, df in intra.items() if len(df)}
+                broker = PaperBroker(state_dir / "paper" / f"{c['key']}-broker.json", prices,
+                                     commission=c.get("commission", 0))
+                _summary(Engine(cfg, c, broker, prov, st, now).run())
+            else:
+                from .broker.htmw import HTMWBroker
+                user, pw = os.environ.get("HTMW_USERNAME"), os.environ.get("HTMW_PASSWORD")
+                if not user or not pw:
+                    raise SystemExit("HTMW_USERNAME / HTMW_PASSWORD are not set")
+                with HTMWBroker(user, pw, c["name"], dry_run=(mode != "live"), debug_dir=a.debug_dir) as b:
+                    _summary(Engine(cfg, c, b, prov, st, now).run())
+            st.save()
+        except Exception as e:  # noqa: BLE001
+            log.exception("contest %s failed", c["key"])
+            _summary(f"## {c['name']}\n**ERROR:** {e}\n")
+            rc = 1
+    return rc
+
+
+def cmd_backtest(cfg, a):
+    from .backtest import run_backtest, symbols_needed
+    from .config import contest
+    from .data import make_provider
+    prov = make_provider({**cfg, "data": {**cfg["data"], "provider": a.provider}},
+                         **({"data_dir": a.csv_dir} if a.csv_dir else {}))
+    start, end = dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end)
+    daily = prov.daily(symbols_needed(cfg), start=start - dt.timedelta(days=60), end=end)
+    res = run_backtest(cfg, contest(cfg, a.contest), daily, start, end, a.out)
+    _summary((Path(a.out) / "summary.md").read_text())
+    return 0
+
+
+def cmd_diagnose(cfg, a):
+    from .broker.htmw import HTMWBroker
+    user, pw = os.environ.get("HTMW_USERNAME"), os.environ.get("HTMW_PASSWORD")
+    c = _contests(cfg, a.contest)[0]
+    with HTMWBroker(user, pw, c["name"], dry_run=True, debug_dir=a.debug_dir) as b:
+        rep = b.diagnose()
+        try:
+            acct = b.account()
+            rep["parsed_account"] = {"equity": acct.equity, "cash": acct.cash,
+                                     "positions": {k: v.__dict__ for k, v in acct.positions.items()}}
+            rep["parsed_orders"] = [o.__dict__ for o in b.open_orders()]
+        except Exception as e:  # noqa: BLE001
+            rep["parse_error"] = str(e)
+    Path(a.debug_dir).mkdir(parents=True, exist_ok=True)
+    (Path(a.debug_dir) / "diagnose.json").write_text(json.dumps(rep, indent=2, default=str))
+    _summary("```json\n" + json.dumps({k: rep.get(k) for k in ("parsed_account", "parse_error")}, indent=2,
+                                      default=str) + "\n```")
+    return 0
+
+
+def main(argv=None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    p = argparse.ArgumentParser(prog="htmw_trader")
+    p.add_argument("--config", default=None)
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("scan", help="rank dip candidates and print trade plans")
+    s.add_argument("--contest", default="all")
+    s.add_argument("--now", help="ISO time (ET) to evaluate at, default now")
+    s.add_argument("--equity", type=float, default=100_000)
+    s.add_argument("--all", action="store_true", help="also list skipped symbols and why")
+
+    t = sub.add_parser("trade", help="run the autonomous engine once")
+    t.add_argument("--mode", choices=["dry-run", "live", "paper"], default="dry-run")
+    t.add_argument("--contest", default="all")
+    t.add_argument("--now")
+    t.add_argument("--state-dir", default=str(ROOT / "botstate" / "state"))
+    t.add_argument("--debug-dir", default=str(ROOT / "debug"))
+
+    b = sub.add_parser("backtest", help="daily-bar backtest vs SPY")
+    b.add_argument("--start", required=True)
+    b.add_argument("--end", default=str(dt.date.today()))
+    b.add_argument("--contest", default="lwhs")
+    b.add_argument("--provider", default="yfinance", choices=["yfinance", "csv"])
+    b.add_argument("--csv-dir")
+    b.add_argument("--out", default=str(ROOT / "reports" / "backtest"))
+
+    d = sub.add_parser("diagnose", help="log in to HTMW and dump page structure")
+    d.add_argument("--contest", default="all")
+    d.add_argument("--debug-dir", default=str(ROOT / "debug"))
+
+    a = p.parse_args(argv)
+    cfg = load_config(a.config)
+    return {"scan": cmd_scan, "trade": cmd_trade, "backtest": cmd_backtest, "diagnose": cmd_diagnose}[a.cmd](cfg, a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

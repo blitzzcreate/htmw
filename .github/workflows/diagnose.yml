@@ -1,0 +1,26 @@
+name: diagnose
+# Logs in to HTMW, visits each page and saves screenshots, HTML and a description of every form
+# control. Run this once after adding your secrets, or whenever HTMW changes its site.
+on:
+  workflow_dispatch:
+    inputs:
+      contest:
+        default: lwhs
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+      - env:
+          HTMW_USERNAME: ${{ secrets.HTMW_USERNAME }}
+          HTMW_PASSWORD: ${{ secrets.HTMW_PASSWORD }}
+        run: python -m htmw_trader diagnose --contest "${{ inputs.contest }}" --debug-dir debug
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: htmw-diagnose, path: debug/, retention-days: 7}

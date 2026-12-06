@@ -1,0 +1,47 @@
+# HowTheMarketWorks page map. HTMW has no API, so the bot drives the website.
+# Each field lists candidate locators tried in order:
+#   "css:<selector>", "label:<text>" (form label), "placeholder:<text>", "role:<role>:<name>", "text:<text>"
+# If HTMW changes its site, run the "diagnose" workflow and update these.
+base_url: https://www.howthemarketworks.com
+urls:
+  login: /login
+  balances: /accounting/accountbalance
+  positions: /accounting/openpositions
+  orders: /accounting/openorders
+  trade: /trading/equities
+
+login:
+  username: ["css:#UserName", "css:input[name='UserName']", "label:Username", "placeholder:Username", "css:input[type='email']"]
+  password: ["css:#Password", "css:input[name='Password']", "label:Password", "css:input[type='password']"]
+  submit:   ["css:#login-btn", "role:button:Log In", "role:button:Login", "css:button[type='submit']", "css:input[type='submit']"]
+  logged_in_text: ["Log Out", "Logout", "Sign Out", "My Portfolio"]
+
+contest_select: ["css:select#tournamentId", "css:select[name*='ournament']", "css:select[id*='ontest']", "css:select[name*='ontest']"]
+
+balances:
+  equity_labels: ["Portfolio Value", "Account Value", "Total Value", "Net Worth"]
+  cash_labels: ["Cash Balance", "Cash", "Buying Power"]
+
+trade:
+  symbol:   ["css:#Symbol", "css:input[name='Symbol']", "label:Symbol", "placeholder:Symbol"]
+  action:   ["css:#ddlOrderSide", "css:select[name*='OrderSide']", "label:Action", "label:Transaction"]
+  quantity: ["css:#Quantity", "css:input[name='Quantity']", "label:Quantity", "label:Shares"]
+  order_type: ["css:#ddlOrderType", "css:select[name*='OrderType']", "label:Order Type", "label:Price Type"]
+  price:    ["css:#Price", "css:input[name='Price']", "css:#LimitPrice", "label:Price", "label:Limit Price", "label:Stop Price"]
+  duration: ["css:#ddlOrderExpiration", "css:select[name*='Expir']", "css:select[name*='Duration']", "label:Order Term", "label:Duration"]
+  preview:  ["css:#btn-preview-order", "role:button:Preview Order", "role:button:Preview", "text:Preview Order"]
+  confirm:  ["css:#btn-place-order", "role:button:Place Order", "role:button:Confirm Order", "role:button:Confirm", "text:Place Order"]
+  # option labels (regex, case-insensitive)
+  options:
+    buy: "^buy$"
+    sell: "^sell$"
+    market: "^market"
+    limit: "^limit"
+    stop: "^stop( |$|\\s*\\(|\\s*loss)"
+    day: "day"
+    gtc: "(gtc|good.?(til|till|until).?cancel)"
+  success_text: ["Order Placed", "order has been placed", "successfully", "Order Confirmation"]
+  error_text: ["error", "invalid", "insufficient", "not allowed", "rejected", "exceeds"]
+
+orders:
+  cancel: ["text:Cancel", "css:a[title*='Cancel']", "css:.cancel-order"]

@@ -1,0 +1,33 @@
+# Market calendar and scheduled macro events used for "flatten before" rules.
+# Dates are America/New_York. Check and extend these regularly:
+#   FOMC:  https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+#   CPI:   https://www.bls.gov/schedule/news_release/cpi.htm
+#   GDP/PCE: https://www.bea.gov/news/schedule
+#   NYSE holidays: https://www.nyse.com/markets/hours-calendars
+
+holidays:          # full market closures
+  - 2026-11-26     # Thanksgiving
+  - 2026-12-25     # Christmas
+  - 2027-01-01     # New Year's Day
+  - 2027-01-18     # MLK Day
+  - 2027-02-15     # Presidents' Day
+  - 2027-03-26     # Good Friday
+  - 2027-05-31     # Memorial Day
+  - 2027-06-18     # Juneteenth (observed)
+
+early_closes:      # 1:00 pm ET regular close
+  - 2026-11-27
+  - 2026-12-24
+
+macro:             # the bot is flat by the close of the trading day BEFORE each date
+  - {date: 2026-12-09, name: FOMC decision}
+  - {date: 2026-12-10, name: CPI (Nov)}
+  - {date: 2026-12-23, name: GDP Q3 third estimate (verify on bea.gov)}
+  - {date: 2027-01-13, name: CPI (Dec)}
+  - {date: 2027-01-27, name: FOMC decision}
+  - {date: 2027-02-11, name: CPI (Jan)}
+  - {date: 2027-03-17, name: FOMC decision}
+  - {date: 2027-04-28, name: FOMC decision}
+  - {date: 2027-06-09, name: FOMC decision}
+  # TODO: add PCE (Personal Income & Outlays) and GDP release dates from bea.gov,
+  # and CPI dates after February 2027 from bls.gov.

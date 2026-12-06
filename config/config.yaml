@@ -1,0 +1,102 @@
+# Short-term buy-the-dip engine — every threshold lives here.
+
+universe:
+  symbols: [SPY, QQQ, IWM, NVDA, MU, AMD, AVGO, QCOM, AMAT, LRCX,
+            GOOGL, META, NFLX, AMZN, TSLA, UBER, SHOP, AAPL, MSFT, ANET,
+            CRWD, NOW, ADBE, CRM, ORCL, PLTR, PANW, SNOW, HOOD, COIN, JPM]
+  # sector/market reference ETF for each symbol ("falls with its sector")
+  sectors:
+    SMH: [NVDA, MU, AMD, AVGO, QCOM, AMAT, LRCX]
+    IGV: [CRWD, NOW, ADBE, CRM, ORCL, PLTR, PANW, SNOW]
+    XLC: [GOOGL, META, NFLX]
+    XLY: [AMZN, TSLA, UBER, SHOP]
+    XLK: [AAPL, MSFT, ANET]
+    XLF: [HOOD, COIN, JPM]
+  market_symbol: SPY
+  min_price: 5.0              # strategy floor (contest floors are applied too)
+  min_avg_volume: 1000000     # 20-day average daily shares
+  min_history_days: 20
+
+signal:
+  dip_min_pct: 3.0            # drop vs the last 4pm close that counts as a dip
+  dip_max_pct: 6.0            # deeper drops are skipped (likely news-driven)
+  # per-session liquidity filters. Extended sessions are stricter.
+  session_filters:
+    regular:    {min_volume: 100000, max_spread_pct: 0.15, require_quote: false}
+    afterhours: {min_volume: 150000, max_spread_pct: 0.10, require_quote: true}
+    premarket:  {min_volume: 200000, max_spread_pct: 0.10, require_quote: true}
+    overnight:  {min_volume: 250000, max_spread_pct: 0.08, require_quote: true}
+  # "with the market": sector or market ETF is down at least this fraction of the stock's drop
+  with_market_ratio: 0.35
+  # skip big drops when sector and market are flat (likely company-specific news)
+  idiosyncratic_skip_dip_pct: 5.0
+  earnings:
+    lookback_trading_days: 1      # earnings reported since the last close = "own earnings"
+    small_miss_pct: -5.0          # EPS surprise >= this is a small miss / overreaction -> allowed
+    block_entry_within_days: 2    # no new entry if own earnings are within N trading days
+
+entry_timing:
+  gap_down_pct: 1.0           # open this far below the last close = gap-down day
+  gap_down_wait_minutes: 20   # spec: 15-30 minutes after the open
+  opening_range_minutes: 15
+  no_new_entries_after: "15:30"
+  entry_limit_buffer_pct: 0.30  # limit price = last price + buffer
+
+sizing:
+  pct_equity: 0.075           # 5-10% of equity ...
+  min_usd: 5000               # ... clamped to $5-10K
+  max_usd: 10000
+  max_total_exposure_pct: 0.50
+  min_reward_to_commission: 3.0   # target profit must be >= 3x round-trip commissions
+
+exits:
+  target_pct: 4.0             # +3-5%
+  target_pct_high_vol: 5.0
+  stop_pct: 3.0
+  atr_days: 14
+  atr_stop_mult: 1.5          # wider stop on volatile names: max(stop_pct, 1.5 x ATR%)
+  max_stop_pct: 6.0
+  hold_days: 5                # time stop, trading days
+  flatten_time: "15:30"       # flatten before events at/after this time on the prior trading day
+  flatten_before_macro: true
+  flatten_before_holidays: true
+  flatten_before_earnings: true
+
+execution:
+  htmw_night_fills: false     # flip to true if HTMW starts filling outside regular hours
+  exit_split: 0.5             # 50% limit-at-target, 50% stop, both GTC
+  # if one leg fills, cancel the other and sell the rest at market
+  sync_legs: true
+
+data:
+  provider: yfinance
+  extended_hours_provider: null   # hook: register another provider for overnight bars
+  intraday_interval: 5m
+
+contests:
+  - key: lwhs
+    name: "LWHS Investment Club 2027"
+    enabled: true
+    start: 2026-10-08
+    end: 2027-06-08
+    commission: 10.0
+    allow_short: false
+    allow_margin: false
+    position_limit_pct: 25
+    min_price: 3.0
+    max_trades: 2500
+  - key: apecon
+    name: "Shoda's 5th period AP Econ 2026"
+    enabled: true
+    start: 2026-11-19
+    end: 2027-01-22
+    commission: 1.0
+    allow_short: true
+    allow_margin: true
+    position_limit_pct: 25
+    min_price: 3.0
+    max_trades: 2500
+
+backtest:
+  start_equity: 100000
+  confirm_bounce_pct: 0.5     # daily-bar proxy for "stopped falling": entry = low x (1 + bounce)
