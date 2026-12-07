@@ -145,6 +145,10 @@ def cmd_diagnose(cfg, a):
         print(f"  menu link: {h}")
     for b_ in rep.get("trade_buttons", []):
         print(f"  trade button: {b_}")
+    for b_ in rep.get("preview_buttons", []):
+        print(f"  preview button: {b_}")
+    if rep.get("preview_text"):
+        print(f"  preview text: {rep['preview_text']}")
     # also print a compact version to the log (form fields and table headers; no values typed into fields)
     for key in ("balances", "positions", "orders", "trade"):
         r = rep.get(key) or {}

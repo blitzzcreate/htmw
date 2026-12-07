@@ -1,10 +1,10 @@
 <html><body><a>Log Out</a>
 <select id="ddlTournaments"><option value="1">LWHS Investment Club 2027</option><option value="2">Shoda's 5th period AP Econ 2026</option></select>
 <select id="ddlOrderSide"><option value="1">Buy</option><option value="2">Sell</option><option value="3">Short</option><option value="4">Cover</option></select>
-<input id="Symbol"><input id="Quantity">
+<input id="tbSymbol" name="Symbol"><input id="tbQuantity" name="Quantity" type="number">
 <select id="ddlOrderType"><option value="1">Market</option><option value="2">Limit</option><option value="3">Stop</option><option value="4">Trailing Stop $</option></select>
-<input id="Price">
-<select id="ddlOrderExpiration"><option value="1">Good-Til-Day</option><option value="2">Good-Til-Cancelled</option></select>
-<button id="btn-preview-order" onclick="document.getElementById('pv').style.display='block'">Preview Order</button>
+<input id="tbPrice" name="Price" type="number">
+<select id="ddlOrderExpiration"><option value="1">Good for Day</option><option value="2">Good til Cancel</option><option value="3">Good til Date</option></select>
+<a href="#" id="btn-preview-order" class="button small success" onclick="document.getElementById('pv').style.display='block'">CLICK TO PREVIEW ORDER</a>
 <div id="pv" style="display:none"><button id="btn-place-order" onclick="document.body.insertAdjacentHTML('beforeend','<p>Order Placed</p>')">Place Order</button></div>
 </body></html>

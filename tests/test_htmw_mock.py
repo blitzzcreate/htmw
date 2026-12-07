@@ -35,6 +35,7 @@ def broker(site, tmp_path, dry):
     sel = yaml.safe_load((CONFIG_DIR / "htmw_selectors.yaml").read_text())
     sel["base_url"] = site
     sel["urls"]["login"] = "/login/index.html"
+    sel["urls"]["orders"] = "/trading/orderhistory"
     try:
         return HTMWBroker("u", "p", "Shoda's 5th period AP Econ 2026", dry_run=dry, debug_dir=tmp_path,
                           selectors=sel).__enter__()

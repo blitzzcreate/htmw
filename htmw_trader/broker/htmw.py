@@ -233,24 +233,29 @@ class HTMWBroker(Broker):
         return None
 
     def open_orders(self) -> list[Order]:
+        """Order history filtered to Open. Columns: Date, Order (Buy/Sell...), Symbol, Quantity,
+        Order Price, Trade Price, Type (Market/Limit/Stop...), Currency, Order #, Status."""
         self._goto("orders")
         out = []
         for t in self._tables():
-            sym, qty = _col(t, "symbol"), _col(t, "qty", "quantity", "shares")
-            side = _col(t, "transaction", "action", "side", "type")
+            sym, qty = _col(t, "symbol"), _col(t, "quantity", "qty")
             if sym is None or qty is None:
                 continue
-            otype = _col(t, "order type", "price type")
-            price = _col(t, "limit", "stop", "price")
+            side = next((c for c in t.columns if str(c).strip().lower() in ("order", "action", "transaction")), None)
+            otype = next((c for c in t.columns if str(c).strip().lower() in ("type", "order type", "price type")), None)
+            price, oid, status = _col(t, "order price", "limit", "stop"), _col(t, "order #", "order id"), _col(t, "status")
             for _, r in t.iterrows():
                 s = str(r[sym]).strip().split()[0].upper() if pd.notna(r[sym]) else ""
                 if not re.fullmatch(r"[A-Z.\-]{1,6}", s):
                     continue
-                sd = str(r[side]).lower() if side else ""
-                ot = str(r[otype]).lower() if otype else sd
-                out.append(Order(s, "sell" if "sell" in sd else "buy", int(_num(r[qty]) or 0),
+                if status is not None and "open" not in str(r[status]).lower():
+                    continue
+                sd = str(r[side]).lower() if side is not None else ""
+                ot = str(r[otype]).lower() if otype is not None else ""
+                out.append(Order(s, "sell" if "sell" in sd else "buy", int(abs(_num(r[qty]) or 0)),
                                  "stop" if "stop" in ot else "limit" if "limit" in ot else "market",
-                                 _num(r[price]) if price else None))
+                                 _num(r[price]) if price is not None else None,
+                                 id=str(r[oid]) if oid is not None else ""))
         return out
 
     # --- writes ------------------------------------------------------------------------
@@ -361,6 +366,16 @@ class HTMWBroker(Broker):
                 .map(e => [e.tagName, e.id, (e.className || '').toString().slice(0, 50), e.getAttribute('type') || '',
                            (e.innerText || e.value || '').trim(), e.offsetParent !== null])""")
             self.snapshot("diag-trade-filled")
+            # click PREVIEW only (it never places an order) and list what the confirmation step shows
+            self._loc(t["preview"]).click()
+            self._settle()
+            report["preview_buttons"] = self.page.evaluate("""() => [...document.querySelectorAll('body *')]
+                .filter(e => /place|confirm|submit|cancel|edit|change/i.test((e.innerText || e.value || '').trim().slice(0, 30))
+                             && (e.innerText || e.value || '').trim().length < 30 && e.offsetParent !== null)
+                .map(e => [e.tagName, e.id, (e.className || '').toString().slice(0, 50), (e.innerText || e.value || '').trim()])""")
+            report["preview_text"] = re.sub(r"\s+", " ", self.page.inner_text("body"))[:1500]
+            self.snapshot("diag-preview")
+            
         except Exception as e:  # noqa: BLE001
             report["trade_buttons"] = [f"error: {e}"]
         return report
