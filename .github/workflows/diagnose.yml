@@ -21,6 +21,5 @@ jobs:
           HTMW_USERNAME: ${{ secrets.HTMW_USERNAME }}
           HTMW_PASSWORD: ${{ secrets.HTMW_PASSWORD }}
         run: python -m htmw_trader diagnose --contest "${{ inputs.contest }}" --debug-dir debug
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: htmw-diagnose, path: debug/, retention-days: 7}
+      # no artifact upload: the repo is public and the page snapshots can show account details.
+      # To look at the pages, run `python -m htmw_trader diagnose` on your own computer.
