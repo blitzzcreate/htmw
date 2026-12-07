@@ -7,7 +7,7 @@ import logging
 from . import news
 from .broker.base import Account, Broker, Order
 from .config import parse_hhmm
-from .report import market_news, plan_text, scanner_table
+from .report import market_news, movers_table, plan_text, scanner_table
 from .scanner import load_market, make_plan, scan
 from .sessions import REGULAR, Calendar, to_et
 from .signals import READY
@@ -267,7 +267,9 @@ class Engine:
         if self.market_view:
             lines += [market_news(self.market_view), ""]
         lines += ["**Actions**", ""] + [f"- {a}" for a in self.actions or ["none"]] + ["", "**Scanner**", "",
-                                                                                     scanner_table(cands), ""]
+                                                                                     scanner_table(cands), "",
+                                                                                     "**Biggest movers**", "",
+                                                                                     movers_table(cands), ""]
         if plans:
             lines += ["**Trade plans**", ""] + [plan_text(p) + "\n" for p in plans]
         return "\n".join(lines)

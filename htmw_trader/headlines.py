@@ -148,13 +148,15 @@ def keyword_company(symbol: str, aliases: list[str], heads: list[Headline]) -> C
 
 def keyword_market(heads: list[Headline]) -> MarketVerdict:
     v = MarketVerdict(headlines=[h.title for h in heads])
-    shocks = [h for h in heads if _hits(SHOCK, h.title)]
+    # speculative / clickbait headlines ("Will the Fed trigger a crash?", "forecast") are not news of a shock
+    speculative = re.compile(r"\?|\b(forecast|could|might|may|will|fears?|risk of|prediction|warns? of)\b", re.I)
+    shocks = [h for h in heads if _hits(SHOCK, h.title) and not speculative.search(h.title)]
     drivers: dict[str, int] = {}
     for h in heads:
         for k in _hits(MACRO, h.title):
             drivers[k.lower()] = drivers.get(k.lower(), 0) + 1
     v.drivers = [k for k, _ in sorted(drivers.items(), key=lambda kv: -kv[1])[:5]]
-    v.risk_off = len(shocks) >= 2
+    v.risk_off = len(shocks) >= 3 and len({h.source for h in shocks}) >= 2
     v.summary = (f"risk-off: {shocks[0].title}" if v.risk_off else
                  f"top drivers: {', '.join(v.drivers)}" if v.drivers else "no dominant macro theme")
     return v

@@ -39,7 +39,8 @@ def test_positive_catalyst():
 def test_market_risk_off_needs_real_shock():
     calm = keyword_market([h("Stocks slip as Fed minutes show caution"), h("Tariff worries weigh on Wall Street")])
     assert not calm.risk_off and calm.drivers
-    shock = keyword_market([h("Markets crash as war breaks out"), h("Circuit breaker halts trading after crash")])
+    shock = keyword_market([h("Markets crash as war breaks out", "A"), h("Circuit breaker halts trading after crash", "B"),
+                            h("Stocks crash at the open", "C")])
     assert shock.risk_off
 
 
@@ -108,3 +109,14 @@ def test_cache_persists(tmp_path):
     d.market()
     d.save()
     assert "market" in json.loads(p.read_text())
+
+
+def test_clickbait_question_is_not_risk_off():
+    v = keyword_market([h("Will the Fed Trigger Another Stock Market Crash?", "A"),
+                        h("Could a crash be coming? Forecast for 2027", "B"),
+                        h("Stocks fall as AI selloff deepens", "C")])
+    assert not v.risk_off
+    real = keyword_market([h("Stocks crash as war breaks out in Asia", "Reuters"),
+                           h("Circuit breaker halts trading", "AP"),
+                           h("Markets crash; Treasuries surge", "Bloomberg")])
+    assert real.risk_off

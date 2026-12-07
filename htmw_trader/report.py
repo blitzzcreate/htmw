@@ -54,3 +54,13 @@ def market_news(v) -> str:
     lines = [f"**External factors ({v.method})**: {v.summary}" + (" — **RISK-OFF: no new entries**" if v.risk_off else "")]
     lines += [f"- {h}" for h in v.headlines[:6]]
     return "\n".join(lines)
+
+
+def movers_table(cands, n: int = 8) -> str:
+    """The biggest drops vs the last close, whatever the bot decided, with the reason."""
+    moved = sorted((c for c in cands if c.price), key=lambda c: c.dip_pct)[:n]
+    if not moved:
+        return "_no price data_"
+    rows = ["| Symbol | vs 4pm close | Session | Decision |", "|---|---|---|---|"]
+    rows += [f"| {c.symbol} | {c.dip_pct:+.2f}% | {c.session or '-'} | {c.status}: {c.reason} |" for c in moved]
+    return "\n".join(rows)
