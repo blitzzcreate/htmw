@@ -221,3 +221,15 @@ def test_no_buys_after_ten(dcfg, mkt, tmp_path):
     _pass(dcfg, daily, intra, tmp_path, at(9, 25))
     out, st, b = _pass(dcfg, daily, intra, tmp_path, at(10, 1))       # first pass after the open is too late
     assert "buying" not in out and "SKIPPED NVDA" in out and not b.account().positions
+
+
+def test_unmanaged_positions_kept_until_the_sell_off_after_the_morning(dcfg, mkt, tmp_path):
+    import json
+    daily, intra = mkt
+    prices = {s: float(df["close"].iloc[-1]) for s, df in intra.items()}
+    (tmp_path / "b.json").write_text(json.dumps({
+        "cash": 90000, "positions": {"MSFT": {"shares": 20, "avg_cost": prices["MSFT"]}}, "orders": [], "next_id": 1}))
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(13, 20), prices)
+    assert "MSFT" in b.account().positions
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(15, 55), prices)
+    assert "MSFT" not in b.account().positions

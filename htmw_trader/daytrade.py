@@ -412,8 +412,8 @@ class DayTrader(Engine):
     def sell_leftovers(self, acct: Account):
         """During the session, positions the bot doesn't manage (yours, or from a day it missed the close)
         are sold too: the account starts and ends every day in cash."""
-        if not self.dc.get("sell_unmanaged", True):
-            return
+        if not self.dc.get("sell_unmanaged", True) or self.now >= self.at(self.dc["buy_cutoff"]):
+            return          # after the morning, they go with everything else at the 3:55 sell-off
         for sym, h in acct.positions.items():
             if sym in self.st.positions or h.shares <= 0:
                 continue
