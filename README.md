@@ -30,9 +30,10 @@ Yahoo Finance (`yfinance`). Orders go into HTMW through the website, using a hea
 4. **Go live.** Under *Settings → Secrets and variables → Actions → Variables*, add `LIVE_TRADING` = `true`.
    To stop trading, set it to `false` or disable the `trade` workflow.
 
-## Daily email summary (7 pm New York time)
+## Daily email summary (4:15 pm New York time)
 
-The `daily-summary` workflow emails the day's trades for both contests at 7 pm on weekdays: equity and
+The day's trades for both contests are emailed at 4:15 pm on weekdays, by the daytrade run that sold everything at
+the close (the `daily-summary` workflow is the backup at 4:45 pm, and can be run by hand): equity and
 the day's change, every order placed or filled, positions with their target and stop, and any errors.
 It sends from a Gmail account (Microsoft blocks automated sign-in for Outlook senders) to any address,
 e.g. your Outlook inbox. Set up:
@@ -79,7 +80,9 @@ Settings in `config/config.yaml` under `daytrade:`. Times are New York time.
 - **9:20–10:00, checks every minute:** buys clean dips at the open. A pick with bad news, a further drop
   before the open, or a risk-off market is bought only after it shows a higher low and a bounce off the
   day's low. No buys after 10:00.
-- **Size:** 88% of equity split over the picks, at most $25K and 25% of equity per stock.
+- **Size:** scaled by confidence and risk, $6K to $25K per stock (and at most 25% of equity). Weight = the
+  pick's rank score / its stop %: a deep, market-driven dip with a tight stop gets near $25K, a weak one
+  with a wide stop near $6K. All picks together stay within 88% of equity.
 - **Exits:** a limit sell rests at HTMW at a small target (0.5 × the stock's average daily move, 1–4%).
   The bot sells at market if a stop is hit (0.35 × the average daily move, 0.75–2.5%). Target and stop
   come from the live yfinance price at the buy, because HTMW's own prices run about 15 minutes behind.
@@ -172,7 +175,7 @@ python scripts/simulate.py                       # 2 weeks of simulated markets 
 5-minute markets (with a chip selloff, the Fed, CPI, a broad dip, the Christmas early close). A simulated
 HTMW fills orders bar by bar. After every run it checks that each position is covered exactly by its
 exit orders, that the bot is flat during event pauses, that it never oversells or buys past the cap, and
-that every sale appears in the 7 pm email. The prices are random, so use it to find bugs, not to judge
+that every sale appears in the daily email. The prices are random, so use it to find bugs, not to judge
 profit.
 
 The **backtest** workflow (*Actions → backtest*) runs the backtester on Yahoo daily data. It reports

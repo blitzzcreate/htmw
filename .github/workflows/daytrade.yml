@@ -34,6 +34,8 @@ jobs:
   trade:
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    outputs:
+      closed: ${{ steps.closed.outputs.closed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,6 +85,14 @@ jobs:
             | tee -a "botstate/reports/$(TZ=America/New_York date +%F)-$MODE.md"
 
       - if: always() && steps.gate.outputs.run == 'true'
+        id: closed
+        name: Did this run see the close?
+        run: |
+          # the run that sold everything at 3:55 sends the day's email at 4:15 (a job of its own, see below)
+          [ "$(TZ=America/New_York date +%H%M)" -ge 1558 ] && [ "$(TZ=America/New_York date +%u)" -le 5 ] \
+            && echo "closed=true" >> "$GITHUB_OUTPUT" || echo "closed=false" >> "$GITHUB_OUTPUT"
+
+      - if: always() && steps.gate.outputs.run == 'true'
         name: Save bot state and reports
         working-directory: botstate
         run: |
@@ -93,3 +103,46 @@ jobs:
           for i in 1 2 3; do git push && break || (git pull --rebase && sleep 5); done
 
       # no debug upload: the repo is public and HTMW page snapshots can show account details
+
+  # the day's email at 4:15 pm New York time, from the run that was trading at the close (GitHub's own
+  # schedule starts runs late, so a 4:15 cron alone would often email at 5 or later). daily-summary.yml
+  # sends it at 4:45 instead if this didn't (reports/<day>-emailed on bot-state marks it sent).
+  email:
+    needs: trade
+    if: always() && needs.trade.outputs.closed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Wait for 4:15 pm New York time
+        run: |
+          now=$(date +%s); at=$(TZ=America/New_York date -d "16:15" +%s)
+          [ "$at" -gt "$now" ] && sleep $((at - now)) || true
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: bot-state
+          path: botstate
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q PyYAML
+      - name: Email the day's summary
+        env:
+          EMAIL_USERNAME: ${{ secrets.EMAIL_USERNAME }}
+          EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+        run: |
+          DAY=$(TZ=America/New_York date +%F)
+          if [ -f "botstate/reports/$DAY-emailed" ]; then echo "already emailed"; exit 0; fi
+          if [ -z "$EMAIL_TO" ] || [ -z "$EMAIL_USERNAME" ] || [ -z "$EMAIL_APP_PASSWORD" ]; then
+            echo "::notice::not emailing (EMAIL_USERNAME / EMAIL_APP_PASSWORD / EMAIL_TO secrets are not set)"; exit 0
+          fi
+          python -m htmw_trader summary --day "$DAY" --send | tee summary.txt
+          { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cd botstate
+          date -u +%FT%TZ > "reports/$DAY-emailed"
+          git config user.name "htmw-bot"
+          git config user.email "htmw-bot@users.noreply.github.com"
+          git add -A && git commit -qm "emailed $DAY summary"
+          for i in 1 2 3; do git push && break || (git pull --rebase && sleep 5); done

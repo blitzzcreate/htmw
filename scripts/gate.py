@@ -2,7 +2,7 @@
 Prints run=true|false for $GITHUB_OUTPUT. Holidays are checked later by the bot itself.
 
 Regular hours only (default): 9:00-16:20 New York time on weekdays. The 16:05 run comes after the
-close: it records the last fills of the day (stops and targets hit after the 15:45 run) for the 7 pm email.
+close: it records the last fills of the day (stops and targets hit after the 15:45 run) for the daily email.
 If config.yaml has `htmw_night_fills: true`: the whole 23/5 week, Sunday 21:00 to Friday 20:05,
 except the daily 20:05-21:00 break."""
 import datetime as dt

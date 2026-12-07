@@ -283,3 +283,16 @@ def test_start_now_buys_todays_drops_at_once(dcfg, mkt, tmp_path):
     dcfg["daytrade"]["pick_from"] = "previous"
     out, st, b = _pass(dcfg, daily, intra, tmp_path, at(13, 50), prices)
     assert "buying" not in out and sorted(o.symbol for o in b.open_orders()) == ["AMD", "NVDA"]
+
+
+def test_allocate_scales_with_confidence_and_risk():
+    from htmw_trader.daytrade import allocate
+    dc = {"max_per_stock_usd": 25000, "min_position_usd": 6000, "invest_pct": 0.88,
+          "size_weight_low": 0.25, "size_weight_high": 0.8}
+    strong, weak = {"score": 2.0, "stop_pct": 1.0}, {"score": 0.4, "stop_pct": 2.5}
+    mid = {"score": 1.2, "stop_pct": 2.0}
+    sizes = allocate(dc, {}, 100000, [strong, mid, weak])
+    assert sizes[0] == 25000 and sizes[2] == 6000 and 6000 < sizes[1] < 25000
+    # never more than invest_pct of equity in total, never below the minimum
+    sizes = allocate(dc, {}, 50000, [strong, strong, strong, weak])
+    assert sum(sizes) <= 50000 * 0.88 + 0.05 and min(sizes) >= 6000

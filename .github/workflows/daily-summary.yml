@@ -1,11 +1,12 @@
 name: daily-summary
-# Emails the day's trades at 7 pm New York time on weekdays.
+# Emails the day's trades. Normally the daytrade run that sold everything at the close sends it at 4:15 pm
+# New York time; this is the backup at 4:45 pm, skipped when reports/<day>-emailed on bot-state says it went.
 # Needs repository secrets EMAIL_USERNAME, EMAIL_APP_PASSWORD (the sending Gmail account and its
 # app password) and EMAIL_TO (where to send it, e.g. your Outlook address).
 on:
   schedule:
-    - cron: "0 23 * * 1-5"   # 7 pm EDT (summer time)
-    - cron: "0 0 * * 2-6"    # 7 pm EST (winter time)
+    - cron: "45 20 * * 1-5"  # 4:45 pm EDT (summer time)
+    - cron: "45 21 * * 1-5"  # 4:45 pm EST (winter time)
   workflow_dispatch:
     inputs:
       day: {description: "YYYY-MM-DD (blank = today)", default: ""}
@@ -21,13 +22,13 @@ jobs:
           EVENT: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
         run: |
-          # each cron fires all year; keep only the one that is 7 pm in New York right now
+          # each cron fires all year; keep only the one that is 4:45 pm in New York right now
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import datetime as dt, os
           from zoneinfo import ZoneInfo
           summer = dt.datetime.now(ZoneInfo("America/New_York")).utcoffset() == dt.timedelta(hours=-4)
           s = os.environ.get("SCHEDULE", "")
-          ok = os.environ["EVENT"] != "schedule" or (s.startswith("0 23") and summer) or (s.startswith("0 0") and not summer)
+          ok = os.environ["EVENT"] != "schedule" or (s.startswith("45 20") and summer) or (s.startswith("45 21") and not summer)
           print(f"run={'true' if ok else 'false'}")
           PY
       - if: steps.gate.outputs.run == 'true'
@@ -51,7 +52,12 @@ jobs:
           SMTP_PORT: ${{ vars.SMTP_PORT }}
           DAY: ${{ inputs.day }}
           SEND: ${{ github.event_name == 'schedule' || inputs.send }}
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
         run: |
+          TODAY=$(TZ=America/New_York date +%F)
+          if [ "$SCHEDULED" = "true" ] && [ -f "botstate/reports/$TODAY-emailed" ]; then
+            echo "already emailed at 4:15 by the daytrade run"; exit 0
+          fi
           ARGS=""
           [ -n "$DAY" ] && ARGS="--day $DAY"
           if [ "$SEND" = "true" ] && [ -n "$EMAIL_TO" ] && [ -n "$EMAIL_USERNAME" ] && [ -n "$EMAIL_APP_PASSWORD" ]; then

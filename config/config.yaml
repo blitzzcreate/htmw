@@ -10,7 +10,9 @@ daytrade:
   max_per_stock_usd: 25000
   invest_pct: 0.88            # of equity across the picks (4 x 22K on 100K; 3 picks: 25K each)
   cash_reserve_pct: 0.02
-  min_position_usd: 2000
+  min_position_usd: 6000      # sizes scale with confidence and risk, between this and max_per_stock_usd:
+  size_weight_low: 0.25       #   weight = rank score / stop %; this weight or less gets min_position_usd,
+  size_weight_high: 0.8       #   this or more gets max_per_stock_usd (Dec 7 picks: 0.5-0.6 -> about 15-18K each)
   # what counts as a dip worth buying (the previous session's change)
   min_dip_pct: 2.0
   max_dip_pct: 7.0            # stock fell on its own: deeper than this is probably real news

@@ -49,6 +49,37 @@ def position_dollars(dc: dict, contest: dict, equity: float, n: int) -> float:
     return min(per, dc["max_per_stock_usd"], equity * contest.get("position_limit_pct", 100) / 100)
 
 
+def allocate(dc: dict, contest: dict, equity: float, picks: list[dict]) -> list[float]:
+    """Dollars for each of the day's picks, scaled by confidence and risk. weight = rank score / stop %
+    (a deep dip for that stock, market-driven, with a tight stop = more likely to bounce for less risk).
+    weight <= size_weight_low gets min_position_usd (~6K), >= size_weight_high gets the 25K cap, in between
+    in proportion. If the sizes add up to more than invest_pct of equity they are scaled down together."""
+    if not picks:
+        return []
+    hi = min(dc["max_per_stock_usd"], equity * contest.get("position_limit_pct", 100) / 100)
+    lo = min(dc.get("min_position_usd", 0.0), hi)
+    w_lo, w_hi = dc.get("size_weight_low", 0.25), dc.get("size_weight_high", 0.8)
+    out = []
+    for r in picks:
+        w = float(r.get("score") or 0.0) / max(float(r.get("stop_pct") or 1.5), 0.25)
+        f = min(max((w - w_lo) / max(w_hi - w_lo, 1e-9), 0.0), 1.0)
+        out.append(lo + (hi - lo) * f)
+    budget = equity * dc["invest_pct"]
+    floor = min(lo, budget / len(out))
+    fixed: set[int] = set()
+    while sum(out) > budget + 0.01:            # too much: shrink together, never below the minimum
+        free = [i for i in range(len(out)) if i not in fixed]
+        k = (budget - sum(out[i] for i in fixed)) / sum(out[i] for i in free)
+        low = [i for i in free if out[i] * k < floor]
+        if not low:
+            out = [x if i in fixed else x * k for i, x in enumerate(out)]
+            break
+        for i in low:
+            out[i] = floor
+            fixed.add(i)
+    return [round(x, 2) for x in out]
+
+
 @dataclass
 class Pick:
     symbol: str
@@ -336,7 +367,6 @@ class DayTrader(Engine):
             return
         if day.get("equity_at_open") is None:
             day["equity_at_open"] = acct.equity
-        n = len(day["picks"])
         fee = self.contest.get("commission", 0.0)
         cash = acct.cash
         for r in todo:
@@ -365,7 +395,8 @@ class DayTrader(Engine):
                         self.act(f"SKIPPED {sym}: {why} at {until}")
                     continue
                 r["why"] += f" -> {why}"
-            dollars = min(position_dollars(dc, self.contest, day["equity_at_open"], n),
+            alloc = allocate(dc, self.contest, day["equity_at_open"], day["picks"])
+            dollars = min(alloc[day["picks"].index(r)],
                           cash - fee - day["equity_at_open"] * dc.get("cash_reserve_pct", 0.0))
             shares = math.floor(dollars / px)
             if shares < 1 or shares * px < dc.get("min_position_usd", 1000):
@@ -538,9 +569,9 @@ def run_daytrade_backtest(cfg: dict, contest: dict, daily: dict, start: dt.date,
         picks = rank_picks(cfg, contest, daily, prev)[0][: dc["picks"]]
         if len(picks) < dc["min_picks"]:
             picks = []
-        dollars = position_dollars(dc, contest, equity, len(picks))
+        sizes = allocate(dc, contest, equity, [{"score": p.score, "stop_pct": p.stop_pct} for p in picks])
         pnl_day = 0.0
-        for p in picks:
+        for p, dollars in zip(picks, sizes):
             df = daily[p.symbol]
             if day not in df.index:
                 continue
