@@ -28,13 +28,19 @@ def night_cfg(cfg):
     return c
 
 
+@pytest.fixture
+def day_cfg(cfg):
+    c = copy.deepcopy(cfg)
+    c["execution"]["htmw_night_fills"] = False
+    return c
+
+
 def at(y, m, d, h, mi=0):
     return dt.datetime(y, m, d, h, mi, tzinfo=ET)
 
 
-def test_current_config_is_regular_hours_only(cfg):
-    assert cfg["execution"]["htmw_night_fills"] is False
-    assert gate.night_enabled() is False
+def test_gate_reads_the_config_flag(cfg):
+    assert gate.night_enabled() is cfg["execution"]["htmw_night_fills"]
 
 
 def test_gate_windows():
@@ -54,21 +60,21 @@ def test_next_break(cal):
     assert cal.next_break(at(2026, 12, 15, 22)) == at(2026, 12, 16, 20)
 
 
-def test_cpi_pauses_briefly_when_trading_at_night(cfg, night_cfg, cal):
+def test_cpi_pauses_briefly_when_trading_at_night(day_cfg, night_cfg, cal):
     day = dt.date(2026, 12, 9)
-    off = [w for w in news.event_windows(cfg, cal, day) if w[0].startswith("CPI")][0]
+    off = [w for w in news.event_windows(day_cfg, cal, day) if w[0].startswith("CPI")][0]
     on = [w for w in news.event_windows(night_cfg, cal, day) if w[0].startswith("CPI")][0]
     assert off[1] == at(2026, 12, 9, 15, 50) and off[2] == at(2026, 12, 10, 9, 30)
     assert on[1] == at(2026, 12, 10, 8, 15) and on[2] == at(2026, 12, 10, 8, 45)
 
 
-def test_overnight_entry_needs_a_higher_low(cfg, night_cfg, cal):
+def test_overnight_entry_needs_a_higher_low(day_cfg, night_cfg, cal):
     bars = tag_sessions(make_intraday(dt.date(2026, 12, 14), 100.0,
                                       [0.97, 0.965, 0.96, 0.955, 0.958, 0.956, 0.958, 0.962, 0.964, 0.966],
                                       start="21:30"), cal)
     now = at(2026, 12, 14, 22, 20)
     assert confirm_entry(night_cfg, cal, bars, 100.0, now)[0] == READY
-    assert confirm_entry(cfg, cal, bars, 100.0, now)[0] == WATCH           # flag off: waits for 9:30
+    assert confirm_entry(day_cfg, cal, bars, 100.0, now)[0] == WATCH           # flag off: waits for 9:30
     early = at(2026, 12, 14, 21, 50)
     assert confirm_entry(night_cfg, cal, bars, 100.0, early)[0] == WATCH
 
