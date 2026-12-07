@@ -2,7 +2,7 @@
 # Each field lists candidate locators tried in order:
 #   "css:<selector>", "label:<text>" (form label), "placeholder:<text>", "role:<role>:<name>", "text:<text>"
 # If HTMW changes its site, run the "diagnose" workflow and update these.
-base_url: https://www.howthemarketworks.com
+base_url: https://app.howthemarketworks.com
 urls:
   login: /login
   balances: /accounting/accountbalance
@@ -13,7 +13,9 @@ urls:
 login:
   username: ["css:#UserName", "css:input[name='UserName']", "label:Username", "placeholder:Username", "css:input[type='email']"]
   password: ["css:#Password", "css:input[name='Password']", "label:Password", "css:input[type='password']"]
-  submit:   ["css:#login-btn", "role:button:Log In", "role:button:Login", "css:button[type='submit']", "css:input[type='submit']"]
+  # the page header also has a "Login" link (id login-btn) — use the form's own submit button
+  submit:   ["css:form:has(#Password) input[type='submit']", "css:form:has(#Password) button[type='submit']",
+             "css:form input[type='submit']", "css:form button[type='submit']"]
   logged_in_text: ["Log Out", "Logout", "Sign Out", "My Portfolio"]
 
 contest_select: ["css:select#tournamentId", "css:select[name*='ournament']", "css:select[id*='ontest']", "css:select[name*='ontest']"]
