@@ -314,10 +314,13 @@ def cmd_daytrade_loop(cfg, a):
             for c in contests:
                 st = State.load(state_dir, c["key"])
                 try:
-                    if c["key"] not in brokers:
-                        brokers[c["key"]] = stack.enter_context(
+                    # one browser for both contests (Playwright can't run two at once here): every HTMW page
+                    # the broker opens re-selects the contest by name
+                    if "htmw" not in brokers:
+                        brokers["htmw"] = stack.enter_context(
                             HTMWBroker(user, pw, c["name"], dry_run=(a.mode != "live"), debug_dir=a.debug_dir))
-                    eng = DayTrader(cfg, c, brokers[c["key"]], prov, st, now, newsdesk=desk)
+                    brokers["htmw"].contest = c["name"]
+                    eng = DayTrader(cfg, c, brokers["htmw"], prov, st, now, newsdesk=desk)
                     out = eng.run()
                     st.save()
                     # the report gets a block when something happened, every 30 minutes, and at the start/end
@@ -330,7 +333,7 @@ def cmd_daytrade_loop(cfg, a):
                     log.exception("contest %s pass failed", c["key"])
                     _summary(f"## {c['name']}\n_{now:%Y-%m-%d %H:%M} ET_\n\n**ERROR:** {e}\n")
                     rc = 1
-                    b = brokers.pop(c["key"], None)      # start a fresh browser next pass
+                    b = brokers.pop("htmw", None)        # start a fresh browser next pass
                     if b is not None:
                         with contextlib.suppress(Exception):
                             b.__exit__(None, None, None)

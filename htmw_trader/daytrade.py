@@ -349,6 +349,13 @@ class DayTrader(Engine):
         for sym, p in list(self.st.positions.items()):
             h = held.get(sym)
             shares = h.shares if h else 0
+            if not p.get("day_trade"):
+                # from the older swing strategy: its own exit orders stay, and it goes at the 3:55 sell-off
+                if shares <= 0:
+                    self.st.close(sym, p.get("status_reason") or "sold", self.prices.get(sym), self.now)
+                elif p.get("status") == "pending":
+                    p.update(status="open", shares=shares, entry_price=h.avg_cost or p.get("limit_price"))
+                continue
             if p["status"] == "pending":
                 if shares > 0:
                     e = h.avg_cost or p["limit_price"]          # what HTMW charged (for the P&L)
@@ -381,7 +388,7 @@ class DayTrader(Engine):
 
     def watch_stops(self, acct: Account):
         for sym, p in list(self.st.positions.items()):
-            if p["status"] != "open" or sym not in acct.positions:
+            if p["status"] != "open" or sym not in acct.positions or not p.get("day_trade"):
                 continue
             if p.get("entry_day") != str(self.today):
                 p["status_reason"] = f"held overnight from {p.get('entry_day')} by mistake: sold at the open"

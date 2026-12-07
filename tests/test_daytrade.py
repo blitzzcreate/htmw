@@ -233,3 +233,20 @@ def test_unmanaged_positions_kept_until_the_sell_off_after_the_morning(dcfg, mkt
     assert "MSFT" in b.account().positions
     out, st, b = _pass(dcfg, daily, intra, tmp_path, at(15, 55), prices)
     assert "MSFT" not in b.account().positions
+
+
+def test_swing_leftovers_wait_for_the_sell_off(dcfg, mkt, tmp_path):
+    """Positions from the older strategy (bought today, own exit orders) aren't treated as day trades."""
+    import json
+    daily, intra = mkt
+    prices = {s: float(df["close"].iloc[-1]) for s, df in intra.items()}
+    (tmp_path / "b.json").write_text(json.dumps({
+        "cash": 90000, "positions": {"MSFT": {"shares": 20, "avg_cost": prices["MSFT"]}}, "orders": [], "next_id": 1}))
+    st = State.load(tmp_path, "lwhs")
+    st.positions["MSFT"] = {"symbol": "MSFT", "status": "pending", "shares": 20, "limit_price": prices["MSFT"],
+                            "target": 999.0, "stop": 1.0, "time_stop": "2026-12-18"}
+    st.save()
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(13, 20), prices)
+    assert "MSFT" in b.account().positions and "selling" not in out and st.positions["MSFT"]["status"] == "open"
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(15, 55), prices)
+    assert "MSFT" not in b.account().positions and "end of day" in out
