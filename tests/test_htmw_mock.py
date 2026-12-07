@@ -53,6 +53,10 @@ def test_reads_and_orders(site, tmp_path):
         assert acct.positions["NVDA"].shares == 75
         orders = b.open_orders()
         assert orders[0].symbol == "NVDA" and orders[0].side == "sell" and orders[0].type == "limit"
+        assert len(orders) == 1
+        fills = b.filled_orders()
+        assert [(f.symbol, f.side, f.qty, f.price, f.id) for f in fills] == [("MU", "sell", 40, 105.10, "123400")]
+        assert fills[0].when.startswith("12/7/2026 10:25")
         assert b.place_order(Order("NVDA", "sell", 37, "stop", 128.0, "gtc"))
         assert b.page.locator("#ddlOrderExpiration").input_value() == "2"
         assert b.page.locator("#ddlOrderType").input_value() == "3"

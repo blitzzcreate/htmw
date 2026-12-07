@@ -16,7 +16,7 @@ import pandas as pd
 import yaml
 
 from ..config import CONFIG_DIR
-from .base import Account, Broker, Order, Position
+from .base import Account, Broker, Fill, Order, Position
 
 log = logging.getLogger(__name__)
 
@@ -266,6 +266,33 @@ class HTMWBroker(Broker):
                                  "stop" if "stop" in ot else "limit" if "limit" in ot else "market",
                                  _num(r[price]) if price is not None else None,
                                  id=str(r[oid]) if oid is not None else ""))
+        return out
+
+    def filled_orders(self) -> list[Fill]:
+        """Executed orders from the order history (first page = the most recent ones): rows with a
+        trade price that are not open or cancelled."""
+        self.page.goto(self.sel["base_url"] + self.sel["urls"]["order_history"])
+        self.page.wait_for_load_state("networkidle")
+        self.select_contest()
+        out, statuses = [], set()
+        for t in self._tables():
+            sym, qty, tp = _col(t, "symbol"), _col(t, "quantity", "qty"), _col(t, "trade price")
+            if sym is None or qty is None or tp is None:
+                continue
+            side = next((c for c in t.columns if str(c).strip().lower() in ("order", "action", "transaction")), None)
+            date, oid, status = _col(t, "date"), _col(t, "order #", "order id"), _col(t, "status")
+            for _, r in t.iterrows():
+                s = str(r[sym]).strip().split()[0].upper() if pd.notna(r[sym]) else ""
+                st = str(r[status]).strip().lower() if status is not None else ""
+                statuses.add(st)
+                px = _num(r[tp])
+                if not re.fullmatch(r"[A-Z.\-]{1,6}", s) or not px or any(x in st for x in ("open", "cancel", "reject")):
+                    continue
+                sd = str(r[side]).lower() if side is not None else ""
+                out.append(Fill(s, "sell" if "sell" in sd else "buy", int(abs(_num(r[qty]) or 0)), px,
+                                str(r[date]).strip() if date is not None else "",
+                                str(r[oid]).strip() if oid is not None else ""))
+        log.info("order history: %d fills (statuses seen: %s)", len(out), ", ".join(sorted(statuses)) or "none")
         return out
 
     # --- writes ------------------------------------------------------------------------

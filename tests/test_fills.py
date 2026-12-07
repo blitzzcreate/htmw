@@ -1,0 +1,46 @@
+import datetime as dt
+
+from htmw_trader.broker.base import Account, Broker, Fill
+from htmw_trader.config import contest
+from htmw_trader.engine import Engine
+from htmw_trader.sessions import ET
+from htmw_trader.state import State
+
+
+class FillBroker(Broker):
+    dry_run = False
+
+    def __init__(self, fills):
+        self.fills = fills
+
+    def account(self):
+        return Account(100_000, 100_000, {})
+
+    def open_orders(self):
+        return []
+
+    def place_order(self, o):
+        return True
+
+    def cancel_orders(self, symbol):
+        return 0
+
+    def filled_orders(self):
+        return self.fills
+
+
+def test_fills_are_reported_once_with_profit(cfg, tmp_path):
+    c = contest(cfg, "lwhs")
+    st = State.load(tmp_path, "lwhs")
+    st.data["history"].append({"symbol": "SPY", "entry_price": 770.11, "shares": 16})
+    fills = [Fill("SPY", "sell", 16, 762.42, "12/15/2026 10:12:05 AM", "9001"),
+             Fill("NVDA", "buy", 20, 180.42, "12/15/2026 10:26:40 AM", "9002"),
+             Fill("AMD", "sell", 5, 400.0, "12/14/2026 3:00:00 PM", "8000")]        # yesterday: skipped
+    now = dt.datetime(2026, 12, 15, 10, 45, tzinfo=ET)
+    e = Engine(cfg, c, FillBroker(fills), None, st, now)
+    e.record_fills()
+    assert e.actions == ["sold: 16 SPY @ 762.42 at 10:12 (bought @ 770.11, P&L -133.04)",
+                         "bought: 20 NVDA @ 180.42 at 10:26"]
+    e2 = Engine(cfg, c, FillBroker(fills), None, st, now + dt.timedelta(minutes=20))
+    e2.record_fills()
+    assert e2.actions == []

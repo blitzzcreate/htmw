@@ -29,6 +29,9 @@ Equity **$101,000.00** · cash $25,000.00 · exposure $1 (1% of equity, cap 50%)
 **Actions**
 
 - placed: buy 20 NVDA limit @ 180.50 DAY
+- sold: 16 SPY @ 762.42 at 10:12 (bought @ 770.11, P&L -133.04)
+- sold: 30 AVGO @ 330.44 at 10:20 (bought @ 315.49, P&L +438.50)
+- bought: 20 NVDA @ 180.42 at 10:26
 - no new entries after 15:30
 - NVDA ready but SMH already has 2 positions — diversifying
 
@@ -49,6 +52,9 @@ def test_summary_lists_todays_trades_only(cfg, tmp_path):
     subject, body = daily_summary.build(cfg, tmp_path / "r", tmp_path / "s", dt.date(2026, 12, 7))
     assert "LWHS $101,000 (+1.0%)" in subject and "[dry run]" not in subject
     assert "10:25  placed: buy 20 NVDA" in body
+    assert "Sold today (2), total P&L +305.46:" in body
+    assert "  16 SPY @ 762.42 at 10:12 (bought @ 770.11, P&L -133.04)" in body
+    assert "Bought today (1):\n  20 NVDA @ 180.42 at 10:26" in body
     assert "OLD" not in body and "monitoring only" not in body and "diversifying" not in body
     assert "NVDA: 20 sh @ 180.50" in body
     assert "login failed" in body

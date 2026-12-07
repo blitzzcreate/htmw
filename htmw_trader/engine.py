@@ -4,6 +4,8 @@ from __future__ import annotations
 import datetime as dt
 import logging
 
+import pandas as pd
+
 from . import news
 from .broker.base import Account, Broker, Order
 from .config import parse_hhmm
@@ -91,6 +93,7 @@ class Engine:
         if self.news is not None and self.news.enabled:
             self.market_view = self.news.market()
         self.reconcile(acct, orders)
+        self.record_fills()
         if self.can_trade() and self.cfg["execution"].get("adopt_existing"):
             self.adopt(acct, orders)
         if self.can_trade():
@@ -101,6 +104,37 @@ class Engine:
         if not self.can_trade():
             self.act(f"market session is '{self.session}': no HTMW fills now — monitoring only")
         return self.render(acct, cands, plans)
+
+    def record_fills(self):
+        """Report orders HTMW executed today (target/stop legs, entries, your own trades): what was
+        bought or sold, at what price, and for sales the profit against the buy price."""
+        try:
+            fills = self.broker.filled_orders()
+        except Exception as e:  # noqa: BLE001 - reporting must never stop trading
+            log.warning("could not read filled orders: %s", e)
+            return
+        seen = self.st.data.setdefault("seen_fills", [])
+        fee = self.contest.get("commission", 0.0)
+        for f in fills:
+            when = pd.to_datetime(f.when, errors="coerce")
+            if f.key in seen or pd.isna(when) or when.date() != self.now.date():
+                continue
+            t = f" at {when:%H:%M}" if when.hour or when.minute else ""
+            if f.side == "sell":
+                entry = self.entry_price_of(f.symbol)
+                pnl = f" (bought @ {entry:.2f}, P&L {(f.price - entry) * f.qty - fee:+,.2f})" if entry else ""
+                self.act(f"sold: {f.qty} {f.symbol} @ {f.price:.2f}{t}{pnl}")
+            else:
+                self.act(f"bought: {f.qty} {f.symbol} @ {f.price:.2f}{t}")
+            if not self.dry:
+                seen.append(f.key)
+        del seen[:-500]
+
+    def entry_price_of(self, sym: str) -> float | None:
+        p = self.st.positions.get(sym)
+        if p is None:
+            p = next((h for h in reversed(self.st.data["history"]) if h.get("symbol", "") == sym), None)
+        return (p or {}).get("entry_price") or None
 
     def reconcile(self, acct: Account, orders: list[Order]):
         held = acct.positions

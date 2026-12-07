@@ -13,7 +13,7 @@ from email.message import EmailMessage
 from pathlib import Path
 
 # actions worth reporting; everything else ("no new entries", "monitoring only", ...) is noise
-KEEP = re.compile(r"^(placed|FAILED|exit |entry filled|entry for|taking over|second half|second-half|"
+KEEP = re.compile(r"^(sold:|bought:|placed|FAILED|exit |entry filled|entry for|taking over|second half|second-half|"
                   r"\S+ closed|SKIPPED|cancelled)", re.I)
 HEAD = re.compile(r"^## (.+)$")
 WHEN = re.compile(r"^_(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) ET")
@@ -108,7 +108,15 @@ def build(cfg: dict, reports_dir: str | Path, state_dir: str | Path, day: dt.dat
             pct = chg / d.first_equity * 100 if d.first_equity else 0.0
             lines.append(f"Equity ${d.last_equity:,.2f} ({chg:+,.2f}, {pct:+.2f}% today) · cash ${d.last_cash:,.2f}")
             heads.append(f"{short} ${d.last_equity:,.0f} ({pct:+.1f}%)")
-        lines += ["", "What the bot did (New York time):"] + [f"  {a}" for a in d.actions or ["  nothing today"]]
+        sold = [a for a in d.actions if "sold:" in a]
+        bought = [a for a in d.actions if "bought:" in a]
+        pnl = [float(x.replace(",", "")) for a in sold for x in re.findall(r"P&L ([+-][\d,.]+)", a)]
+        lines += ["", f"Sold today ({len(sold)})" + (f", total P&L {sum(pnl):+,.2f}" if pnl else "") + ":"]
+        lines += [f"  {a.split('sold: ', 1)[1]}" for a in sold] or ["  nothing"]
+        lines += ["", f"Bought today ({len(bought)}):"]
+        lines += [f"  {a.split('bought: ', 1)[1]}" for a in bought] or ["  nothing"]
+        other = [a for a in d.actions if "sold:" not in a and "bought:" not in a]
+        lines += ["", "Orders and other actions (New York time):"] + ([f"  {a}" for a in other] or ["  none"])
         pos = _positions(state_dir, c["key"])
         lines += ["", "Bot-managed positions now:"] + [f"  {p}" for p in pos or ["none"]]
         if d.errors:
