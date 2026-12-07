@@ -7,7 +7,8 @@ An autonomous short-term buy-the-dip bot for two HowTheMarketWorks (HTMW) contes
 | LWHS Investment Club 2027 | 2026-10-08 → 2027-06-08 | $10 | no / no |
 | Shoda's 5th period AP Econ 2026 | 2026-11-19 → 2027-01-22 | $1 | yes / yes (bot uses neither) |
 
-It runs on GitHub Actions every 20 minutes from 9:00 to 16:05 New York time on weekdays. Prices come from
+It runs on GitHub Actions every 20 minutes from 9:00 to 16:05 New York time on weekdays, and every 2 hours
+through the night sessions (Sunday 9pm to Friday 8pm, with a break from 8pm to 9pm each day). Prices come from
 Yahoo Finance (`yfinance`). Orders go into HTMW through the website, using a headless browser
 (Playwright), because HTMW has no API.
 
@@ -97,8 +98,11 @@ leave manual holdings alone.
 - **Exits:** target +4% and stop −3%. Volatile names get a wider stop (1.5 × ATR%, at most 10%) and a
   +5% target. `exits.stop_overrides` pins a stop per stock (e.g. `{CRWV: 10, AMD: 6}`). Time stop is 5
   trading days.
-- **HTMW execution:** orders are sent only during the regular session. Overnight prices are used for
-  signals only (`execution.htmw_night_fills: false`). Flip that flag if HTMW adds night fills.
+- **Night trading** (`execution.htmw_night_fills: true`): the bot also trades the overnight, pre-market and
+  after-hours sessions. Rules there: stricter volume and spread filters, a higher low within the session
+  before buying, no market orders (limits 0.5% through the last price), unfilled entries cancelled after
+  an hour, no new buys in the 30 minutes before a session break, and pre-market releases like CPI
+  pause only 8:15-8:45. Set the flag to `false` to go back to regular hours only.
 
 Keep `config/events.yaml` up to date: holidays, early closes, and FOMC/CPI/GDP/PCE dates.
 

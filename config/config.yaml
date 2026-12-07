@@ -93,7 +93,7 @@ exits:
   flatten_before_earnings: true
 
 execution:
-  htmw_night_fills: false     # flip to true if HTMW starts filling outside regular hours
+  htmw_night_fills: true      # HTMW fills outside regular hours: trade the 23/5 sessions
   # used only when htmw_night_fills is true (trading in the overnight, pre-market and after-hours sessions)
   night:
     entry_cutoff_minutes_before_break: 30   # no new buys this close to a session break (8pm ET daily, Fri 8pm)
