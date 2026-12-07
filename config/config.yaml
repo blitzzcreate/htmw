@@ -1,17 +1,23 @@
 # Short-term buy-the-dip engine — every threshold lives here.
 
 universe:
-  symbols: [SPY, QQQ, IWM, NVDA, MU, AMD, AVGO, QCOM, AMAT, LRCX,
+  # tech core + the names from the Day Trading log (incl. non-tech "swaps" for diversification)
+  symbols: [SPY, QQQ, IWM, NVDA, MU, AMD, AVGO, QCOM, AMAT, LRCX, INTC,
             GOOGL, META, NFLX, AMZN, TSLA, UBER, SHOP, AAPL, MSFT, ANET,
-            CRWD, NOW, ADBE, CRM, ORCL, PLTR, PANW, SNOW, HOOD, COIN, JPM]
+            CRWD, NOW, ADBE, CRM, ORCL, PLTR, PANW, SNOW, CRWV, HOOD, COIN, JPM,
+            MPC, VLO, SFM, HRL, ONON, AEO, RKLB]
+  etfs: [SPY, QQQ, IWM]       # "the cleanest dip": preferred in ranking
   # sector/market reference ETF for each symbol ("falls with its sector")
   sectors:
-    SMH: [NVDA, MU, AMD, AVGO, QCOM, AMAT, LRCX]
+    SMH: [NVDA, MU, AMD, AVGO, QCOM, AMAT, LRCX, INTC]
     IGV: [CRWD, NOW, ADBE, CRM, ORCL, PLTR, PANW, SNOW]
     XLC: [GOOGL, META, NFLX]
-    XLY: [AMZN, TSLA, UBER, SHOP]
-    XLK: [AAPL, MSFT, ANET]
+    XLY: [AMZN, TSLA, UBER, SHOP, ONON, AEO]
+    XLK: [AAPL, MSFT, ANET, CRWV]
     XLF: [HOOD, COIN, JPM]
+    XLE: [MPC, VLO]
+    XLP: [SFM, HRL]
+    ITA: [RKLB]
   market_symbol: SPY
   min_price: 5.0              # strategy floor (contest floors are applied too)
   min_avg_volume: 1000000     # 20-day average daily shares
@@ -44,10 +50,23 @@ entry_timing:
 
 sizing:
   pct_equity: 0.075           # 5-10% of equity ...
-  min_usd: 5000               # ... clamped to $5-10K
+  min_usd: 5000               # ... clamped to $5-10K (the Oct-Nov log went up to $25K; raise max_usd to allow that)
   max_usd: 10000
+  # wider stop -> smaller position (log: AMD 6% stop, CRWV 10% stop at $5K).
+  # dollars = min(pct_equity sizing, risk_per_trade_pct x equity / stop%)
+  risk_per_trade_pct: 0.005
   max_total_exposure_pct: 0.50
+  cash_reserve_pct: 0.02      # always keep some cash (log kept $1.7-10K aside)
+  max_sector_exposure_pct: 0.25   # spread across sectors (log swapped into non-tech names)
+  max_positions_per_sector: 2
   min_reward_to_commission: 3.0   # target profit must be >= 3x round-trip commissions
+  # buy in two halves (log: "buy in two halves", "70 now and 70 later"); the second half is added
+  # only if the position is not losing (never add to a loser) and before the add window closes
+  scale_in:
+    enabled: true
+    first_fraction: 0.5
+    min_gain_pct: 0.0
+    window_minutes: 120
 
 exits:
   target_pct: 4.0             # +3-5%
@@ -55,7 +74,8 @@ exits:
   stop_pct: 3.0
   atr_days: 14
   atr_stop_mult: 1.5          # wider stop on volatile names: max(stop_pct, 1.5 x ATR%)
-  max_stop_pct: 6.0
+  max_stop_pct: 10.0          # log used up to 10% on CRWV
+  stop_overrides: {}          # per-symbol stop %, e.g. {CRWV: 10, AMD: 6}
   hold_days: 5                # time stop, trading days
   flatten_time: "15:30"       # flatten before events at/after this time on the prior trading day
   flatten_before_macro: true
@@ -67,6 +87,60 @@ execution:
   exit_split: 0.5             # 50% limit-at-target, 50% stop, both GTC
   # if one leg fills, cancel the other and sell the rest at market
   sync_legs: true
+
+news:
+  enabled: true
+  lookback_days: 2
+  use_llm: true               # uses Claude when ANTHROPIC_API_KEY is set; keyword rules otherwise
+  llm_model: claude-opus-5-5
+  llm_effort: low
+  skip_on: major              # skip dips with company-specific negative news of this severity or worse (minor|major)
+  exit_on_major_news: true    # sell a held position if major company-specific bad news appears
+  pause_on_risk_off: true     # no new entries when market headlines show a genuine shock
+  positive_catalyst_bonus: 1.0
+  market_queries: ["stock market today", "Wall Street stocks Fed", "Nasdaq selloff OR rally", "tariffs stocks"]
+  # names, products and executives to search for (news about the CEO counts as company news)
+  aliases:
+    NVDA: [Nvidia, Jensen Huang]
+    MU: [Micron]
+    AMD: [AMD, Lisa Su]
+    AVGO: [Broadcom, Hock Tan]
+    QCOM: [Qualcomm]
+    AMAT: [Applied Materials]
+    LRCX: [Lam Research]
+    INTC: [Intel, Lip-Bu Tan]
+    GOOGL: [Alphabet, Google, Sundar Pichai]
+    META: [Meta Platforms, Mark Zuckerberg]
+    NFLX: [Netflix]
+    AMZN: [Amazon, Andy Jassy, AWS]
+    TSLA: [Tesla, Elon Musk]
+    UBER: [Uber]
+    SHOP: [Shopify]
+    AAPL: [Apple, Tim Cook]
+    MSFT: [Microsoft, Satya Nadella]
+    ANET: [Arista Networks]
+    CRWD: [CrowdStrike, George Kurtz]
+    NOW: [ServiceNow, Bill McDermott]
+    ADBE: [Adobe]
+    CRM: [Salesforce, Marc Benioff]
+    ORCL: [Oracle, Larry Ellison]
+    PLTR: [Palantir, Alex Karp]
+    PANW: [Palo Alto Networks]
+    SNOW: [Snowflake]
+    CRWV: [CoreWeave]
+    HOOD: [Robinhood, Vlad Tenev]
+    COIN: [Coinbase, Brian Armstrong]
+    JPM: [JPMorgan, Jamie Dimon]
+    MPC: [Marathon Petroleum]
+    VLO: [Valero]
+    SFM: [Sprouts Farmers Market]
+    HRL: [Hormel]
+    ONON: [On Holding, On Running]
+    AEO: [American Eagle Outfitters]
+    RKLB: [Rocket Lab, Peter Beck]
+    SPY: [S&P 500]
+    QQQ: [Nasdaq 100]
+    IWM: [Russell 2000]
 
 data:
   provider: yfinance

@@ -62,6 +62,8 @@ jobs:
         env:
           HTMW_USERNAME: ${{ secrets.HTMW_USERNAME }}
           HTMW_PASSWORD: ${{ secrets.HTMW_PASSWORD }}
+          # optional: lets Claude read the headlines; without it, keyword rules classify the news
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # scheduled runs are live only when the repo variable LIVE_TRADING is "true"
           MODE: ${{ inputs.mode || (vars.LIVE_TRADING == 'true' && 'live' || 'dry-run') }}
           CONTEST: ${{ inputs.contest || 'all' }}

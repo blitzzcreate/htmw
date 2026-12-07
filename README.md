@@ -17,6 +17,8 @@ Yahoo Finance (`yfinance`). Orders go into HTMW through the website, using a hea
 
 1. **Add your HTMW login as repository secrets.** Go to *Settings → Secrets and variables → Actions →
    New repository secret* and add `HTMW_USERNAME` and `HTMW_PASSWORD`.
+   Optional: add `ANTHROPIC_API_KEY` too (from console.anthropic.com) so Claude reads the news
+   headlines. Without it, keyword rules classify the news.
 2. **Run the `diagnose` workflow** (*Actions → diagnose → Run workflow*). It logs in, opens the balances,
    positions, orders and trade pages, and saves screenshots plus a list of every form field
    (artifact `htmw-diagnose`). The job summary shows the equity and cash it read. If something wasn't
@@ -42,7 +44,8 @@ Yahoo Finance (`yfinance`). Orders go into HTMW through the website, using a hea
 4. **Report.** Writes the job summary (account, actions, scanner table, hand-enterable trade plans) and
    commits state and reports to the `bot-state` branch.
 
-Positions you open yourself on HTMW are left alone.
+Positions you open yourself on HTMW (e.g. SPY, VOO, ALGT) are left alone, but they do count toward
+the 50% exposure cap.
 
 ## Strategy (all thresholds in `config/config.yaml`)
 
@@ -55,15 +58,39 @@ Positions you open yourself on HTMW are left alone.
   stricter and need a bid/ask quote.
 - **Context:** prefers dips where the sector ETF or SPY is also down at least 35% as much. Skips
   drops of 5% or more when the sector and market are flat.
-- **News:** skips stocks with their own big earnings miss, or with earnings within 2 trading days.
+- **Earnings:** skips stocks with their own big earnings miss, or with earnings within 2 trading days.
   Allows small misses (EPS surprise ≥ −5%) as overreactions. Manual flags go in
   `config/news_flags.yaml`.
+- **Online news (external factors):** for each dip candidate and each held position, the bot pulls
+  recent headlines from Google News and Yahoo Finance. It searches the ticker, the company name and key
+  people (`news.aliases`, e.g. NVDA → Nvidia, Jensen Huang). Then it decides:
+  - *Company-specific bad news* (CEO scandal like a Jensen Huang affair, probe, lawsuit, recall, outage,
+    guidance cut): **skip the dip**. If the news is major and we already hold the stock, **sell it**.
+  - *Market-wide drivers* (Fed, CPI, tariffs, AI/chip selloff): the dip counts as "falling with the
+    market", which is what the strategy wants.
+  - *Positive catalysts* (upgrade, big contract, Cyber Monday): a score bonus.
+  - Market headlines are summarized in every report under **External factors**. A genuine shock (war,
+    crash, emergency Fed move, bank failure) pauses new entries (`news.pause_on_risk_off`).
+
+  Claude (`claude-opus-5-5`, low effort, structured JSON output) classifies the headlines when
+  `ANTHROPIC_API_KEY` is set. Verdicts are cached per set of headlines, so unchanged news isn't
+  re-sent. Otherwise, or if a call fails, a keyword lexicon decides. Check any ticker with
+  `python -m htmw_trader news NVDA AMD`.
 - **Timing:** on gap-down days, waits 20 minutes after the open. Buys only after a higher low or a
   reclaim of the 15-minute opening-range low.
-- **Size:** 7.5% of equity, clamped to $5–10K. Stays under 50% total exposure and under the contest's
-  25% position limit. Skips trades whose target profit is less than 3× the commissions.
-- **Exits:** target +4% and stop −3%. Volatile names get a wider stop (1.5 × ATR%, at most 6%) and a
-  +5% target. Time stop is 5 trading days.
+- **Size:** 7.5% of equity, clamped to $5–10K. Wider stops mean smaller trades: at most 0.5% of
+  equity is at risk per trade, so a 10% stop (like CRWV in the log) gets $5K. Stays under 50% total
+  exposure, 25% per sector, 2 positions per sector and the contest's 25% position limit. Always keeps
+  2% in cash. Skips trades whose target profit is less than 3× the commissions.
+- **Two-half entries** (from the log: "buy in two halves", "70 now and 70 later"): buys half first.
+  It adds the second half within 2 hours, only if the position isn't losing, then re-places both exit
+  orders for the full position.
+- **Preferences** (from the log): ETFs like QQQ rank first ("the cleanest dip"). Seasonal catalysts
+  in `config/events.yaml` (e.g. Cyber Monday for AMZN) boost a dip's score. The universe includes the
+  log's non-tech names (MPC, VLO, SFM, HRL, ONON, AEO, RKLB) for diversification.
+- **Exits:** target +4% and stop −3%. Volatile names get a wider stop (1.5 × ATR%, at most 10%) and a
+  +5% target. `exits.stop_overrides` pins a stop per stock (e.g. `{CRWV: 10, AMD: 6}`). Time stop is 5
+  trading days.
 - **HTMW execution:** orders are sent only during the regular session. Overnight prices are used for
   signals only (`execution.htmw_night_fills: false`). Flip that flag if HTMW adds night fills.
 
@@ -75,6 +102,7 @@ Keep `config/events.yaml` up to date: holidays, early closes, and FOMC/CPI/GDP/P
 pip install -r requirements.txt && python -m playwright install chromium
 python -m htmw_trader scan                       # ranked dips + trade plans you can enter by hand
 python -m htmw_trader scan --all                 # also list skipped symbols and why
+python -m htmw_trader news NVDA AMD               # what the news check says right now
 python -m htmw_trader trade --mode paper         # simulated broker, no HTMW
 python -m htmw_trader trade --mode dry-run       # HTMW, preview only (needs HTMW_USERNAME/PASSWORD)
 python -m htmw_trader backtest --start 2025-01-01 --end 2026-12-04
@@ -96,6 +124,7 @@ htmw_trader/
   signals.py            dip, liquidity, sector, news and entry-confirmation rules
   scanner.py report.py  ranking + trade plans
   sizing.py news.py     size/exit levels, event and earnings rules
+  headlines.py          online news: Google News / Yahoo headlines, keyword + Claude classifier
   engine.py             the autonomous loop
   broker/               htmw.py (Playwright), paper.py (simulator)
   backtest.py
@@ -110,5 +139,7 @@ htmw_trader/
   not instantly. HTMW's own limit and stop orders handle exits between runs.
 - Yahoo data is unofficial and may not include 23/5 overnight bars. Add another provider for those
   through `data.extended_hours_provider`.
+- The news check reads headlines only, not full articles. Keyword rules can misread unusual wording,
+  and Claude is more accurate. With Claude on, expect roughly a few cents per new set of headlines.
 - Actions minutes: about 24 runs a day comes to roughly 1,000–1,300 minutes a month, within a
   private repo's free 2,000.

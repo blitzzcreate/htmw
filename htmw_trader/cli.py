@@ -32,16 +32,25 @@ def _summary(text: str):
             f.write(text + "\n")
 
 
+def _newsdesk(cfg, state_dir=None, off=False):
+    from .headlines import NewsDesk
+    if off or not cfg.get("news", {}).get("enabled", True):
+        return None
+    return NewsDesk(cfg, Path(state_dir) / "news_cache.json" if state_dir else None)
+
+
 def cmd_scan(cfg, a):
     from .data import make_provider
-    from .report import plan_text, scanner_table
+    from .report import market_news, plan_text, scanner_table
     from .scanner import load_market, make_plan, scan
     cal, now, prov = Calendar.from_config(cfg), _now(a.now), make_provider(cfg)
     daily, intraday = load_market(cfg, prov)
+    desk = _newsdesk(cfg, off=a.no_news)
+    mv = desk.market() if desk else None
     for c in _contests(cfg, a.contest):
-        cands = scan(cfg, c, cal, prov, now, daily, intraday)
+        cands = scan(cfg, c, cal, prov, now, daily, intraday, newsdesk=desk)
         out = [f"## Scan — {c['name']} — {now:%Y-%m-%d %H:%M} ET ({cal.session_of(now)})", "",
-               scanner_table(cands, show_skips=a.all), ""]
+               market_news(mv), "", scanner_table(cands, show_skips=a.all), ""]
         for cand in cands:
             if cand.status in ("ready", "watch") and cand.price:
                 plan, why = make_plan(cfg, c, cal, cand, now, a.equity, a.equity, 0)
@@ -61,6 +70,7 @@ def cmd_trade(cfg, a):
         _summary(f"{now:%Y-%m-%d} is not a trading day — nothing to do.")
         return 0
     state_dir = Path(a.state_dir)
+    desk = _newsdesk(cfg, state_dir, off=a.no_news)
     rc = 0
     for c in _contests(cfg, a.contest):
         st = State.load(state_dir / mode if mode == "paper" else state_dir, c["key"])
@@ -71,19 +81,21 @@ def cmd_trade(cfg, a):
                 prices = {s: float(df["close"].iloc[-1]) for s, df in intra.items() if len(df)}
                 broker = PaperBroker(state_dir / "paper" / f"{c['key']}-broker.json", prices,
                                      commission=c.get("commission", 0))
-                _summary(Engine(cfg, c, broker, prov, st, now).run())
+                _summary(Engine(cfg, c, broker, prov, st, now, newsdesk=desk).run())
             else:
                 from .broker.htmw import HTMWBroker
                 user, pw = os.environ.get("HTMW_USERNAME"), os.environ.get("HTMW_PASSWORD")
                 if not user or not pw:
                     raise SystemExit("HTMW_USERNAME / HTMW_PASSWORD are not set")
                 with HTMWBroker(user, pw, c["name"], dry_run=(mode != "live"), debug_dir=a.debug_dir) as b:
-                    _summary(Engine(cfg, c, b, prov, st, now).run())
+                    _summary(Engine(cfg, c, b, prov, st, now, newsdesk=desk).run())
             st.save()
         except Exception as e:  # noqa: BLE001
             log.exception("contest %s failed", c["key"])
             _summary(f"## {c['name']}\n**ERROR:** {e}\n")
             rc = 1
+    if desk:
+        desk.save()
     return rc
 
 
@@ -97,6 +109,20 @@ def cmd_backtest(cfg, a):
     daily = prov.daily(symbols_needed(cfg), start=start - dt.timedelta(days=60), end=end)
     res = run_backtest(cfg, contest(cfg, a.contest), daily, start, end, a.out)
     _summary((Path(a.out) / "summary.md").read_text())
+    return 0
+
+
+def cmd_news(cfg, a):
+    from .report import market_news
+    desk = _newsdesk(cfg)
+    out = ["## News check", "", market_news(desk.market()), ""]
+    for sym in a.symbols:
+        v = desk.company(sym.upper(), {})
+        flag = f"**own bad news ({v.severity})**" if v.company_negative else "no company-specific bad news"
+        out += [f"### {sym.upper()} — {flag} ({v.method})", f"- {v.reason}",
+                *(f"- key: “{v.key_headline}”" for _ in [0] if v.key_headline),
+                *(f"  - {h}" for h in v.headlines[:8]), ""]
+    _summary("\n".join(out))
     return 0
 
 
@@ -131,6 +157,9 @@ def main(argv=None) -> int:
     s.add_argument("--now", help="ISO time (ET) to evaluate at, default now")
     s.add_argument("--equity", type=float, default=100_000)
     s.add_argument("--all", action="store_true", help="also list skipped symbols and why")
+    s.add_argument("--no-news", action="store_true", help="skip the online news check")
+    nw = sub.add_parser("news", help="show what the news check says about symbols and the market")
+    nw.add_argument("symbols", nargs="*")
 
     t = sub.add_parser("trade", help="run the autonomous engine once")
     t.add_argument("--mode", choices=["dry-run", "live", "paper"], default="dry-run")
@@ -138,6 +167,7 @@ def main(argv=None) -> int:
     t.add_argument("--now")
     t.add_argument("--state-dir", default=str(ROOT / "botstate" / "state"))
     t.add_argument("--debug-dir", default=str(ROOT / "debug"))
+    t.add_argument("--no-news", action="store_true", help="skip the online news check")
 
     b = sub.add_parser("backtest", help="daily-bar backtest vs SPY")
     b.add_argument("--start", required=True)
@@ -153,7 +183,7 @@ def main(argv=None) -> int:
 
     a = p.parse_args(argv)
     cfg = load_config(a.config)
-    return {"scan": cmd_scan, "trade": cmd_trade, "backtest": cmd_backtest, "diagnose": cmd_diagnose}[a.cmd](cfg, a)
+    return {"scan": cmd_scan, "news": cmd_news, "trade": cmd_trade, "backtest": cmd_backtest, "diagnose": cmd_diagnose}[a.cmd](cfg, a)
 
 
 if __name__ == "__main__":

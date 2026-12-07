@@ -25,6 +25,8 @@ def load_config(path: str | Path | None = None) -> dict:
         "early_closes": [_date(d) for d in events.get("early_closes") or []],
         "macro": [{"date": _date(e["date"]), "name": e["name"]} for e in events.get("macro") or []],
     }
+    cfg["events"]["catalysts"] = [
+        {**c, "from": _date(c["from"]), "until": _date(c["until"])} for c in events.get("catalysts") or []]
     cfg["news_flags"] = [
         {**f, "from": _date(f.get("from", "1900-01-01")), "until": _date(f.get("until", "2999-12-31"))}
         for f in flags.get("flags") or []

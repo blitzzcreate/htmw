@@ -7,7 +7,7 @@ import logging
 from . import news
 from .broker.base import Account, Broker, Order
 from .config import parse_hhmm
-from .report import plan_text, scanner_table
+from .report import market_news, plan_text, scanner_table
 from .scanner import load_market, make_plan, scan
 from .sessions import REGULAR, Calendar, to_et
 from .signals import READY
@@ -17,8 +17,11 @@ log = logging.getLogger(__name__)
 
 
 class Engine:
-    def __init__(self, cfg: dict, contest: dict, broker: Broker, provider, state: State, now=None):
+    def __init__(self, cfg: dict, contest: dict, broker: Broker, provider, state: State, now=None, newsdesk=None):
         self.cfg, self.contest, self.broker, self.provider, self.st = cfg, contest, broker, provider, state
+        self.news = newsdesk
+        self.market_view = None
+        self.prices: dict[str, float] = {}
         self.cal = Calendar.from_config(cfg)
         self.now = to_et(now) if now else to_et(dt.datetime.now(dt.timezone.utc))
         self.today = self.cal.trading_day_of(self.now)
@@ -70,10 +73,15 @@ class Engine:
         orders = self.broker.open_orders()
         daily, intraday = load_market(self.cfg, self.provider,
                                       list(self.cfg["universe"]["symbols"]) + list(self.st.positions))
+        self.prices = {s: float(df[df.index <= self.now]["close"].iloc[-1])
+                       for s, df in intraday.items() if len(df[df.index <= self.now])}
+        if self.news is not None and self.news.enabled:
+            self.market_view = self.news.market()
         self.reconcile(acct, orders)
         if self.can_trade():
             self.forced_exits(acct)
-        cands = scan(self.cfg, c, self.cal, self.provider, self.now, daily, intraday)
+            self.scale_in(acct, orders)
+        cands = scan(self.cfg, c, self.cal, self.provider, self.now, daily, intraday, newsdesk=self.news)
         plans = self.entries(acct, cands) if self.can_trade() else []
         if not self.can_trade():
             self.act(f"market session is '{self.session}': HTMW fills only in the regular session — monitoring only")
@@ -108,6 +116,15 @@ class Engine:
                 continue
             if not p.get("legs_placed"):
                 self.place_exit_legs(sym, p, shares)
+            elif p.get("adding") and shares > p.get("leg_shares", shares):
+                # second half filled: re-place both exit legs for the whole position
+                self.broker.cancel_orders(sym)
+                p.update(adding=0, add_shares=0, shares=shares, entry_price=h.avg_cost or p["entry_price"])
+                self.act(f"second half filled: {sym} now {shares} sh @ {p['entry_price']:.2f}")
+                self.place_exit_legs(sym, p, shares)
+            elif p.get("adding") and not any(o.symbol == sym and o.side == "buy" for o in orders):
+                p.update(adding=0, add_shares=0)
+                self.act(f"{sym}: second-half order expired unfilled")
             elif shares < p.get("leg_shares", shares) and self.cfg["execution"]["sync_legs"]:
                 self.sell_all(sym, shares, "one exit leg filled — closing the rest")
 
@@ -121,12 +138,60 @@ class Engine:
                 if self.cfg["exits"]["flatten_before_earnings"] else None
             reason = (f"time stop ({days} trading days)" if days >= hold else
                       news.flatten_reason(self.cfg, self.cal, self.now, earn))
+            if not reason and self.news is not None and self.news.enabled and \
+                    self.cfg.get("news", {}).get("exit_on_major_news", True):
+                v = self.news.company(sym, {})
+                if v.company_negative and v.severity == "major":
+                    reason = f"major company news ({v.method}): {v.key_headline or v.reason}"
             if reason:
                 p["status_reason"] = reason
                 self.sell_all(sym, acct.positions[sym].shares, reason)
 
+    def scale_in(self, acct: Account, orders: list[Order]):
+        """Add the second half of a position, only while it is not losing and within the add window."""
+        si = self.cfg["sizing"].get("scale_in", {})
+        if not si.get("enabled"):
+            return
+        for sym, p in self.st.positions.items():
+            if p["status"] != "open" or not p.get("add_shares") or p.get("adding") or not p.get("legs_placed"):
+                continue
+            opened = dt.datetime.fromisoformat(p["opened"])
+            px = self.prices.get(sym)
+            if self.now > opened + dt.timedelta(minutes=si.get("window_minutes", 120)):
+                p["add_shares"] = 0
+                self.act(f"{sym}: add window passed — staying at {p['shares']} sh")
+                continue
+            if px is None or px < p["entry_price"] * (1 + si.get("min_gain_pct", 0.0) / 100):
+                continue   # never add to a losing position
+            if news.entries_blocked(self.cfg, self.cal, self.now) or (self.market_view and self.market_view.risk_off):
+                continue
+            limit = round(px * (1 + self.cfg["entry_timing"]["entry_limit_buffer_pct"] / 100), 2)
+            if limit * p["add_shares"] > acct.cash - acct.equity * self.cfg["sizing"].get("cash_reserve_pct", 0):
+                p["add_shares"] = 0
+                continue
+            if self.order(Order(sym, "buy", p["add_shares"], "limit", limit, "day")) and not self.dry:
+                p["adding"] = p["add_shares"]
+                self.act(f"{sym}: adding second half ({p['add_shares']} sh) — position is not losing")
+
+    def sector_exposure(self, acct: Account) -> tuple[dict, dict]:
+        sec_of = self.cfg["universe"]["sector_of"]
+        dollars, count = {}, {}
+        held = {s: (p.market_value or p.shares * p.avg_cost) for s, p in acct.positions.items()}
+        for s, p in self.st.positions.items():
+            if p["status"] == "pending":
+                held[s] = held.get(s, 0) + p["shares"] * p["limit_price"]
+            held[s] = max(held.get(s, 0), p.get("planned_shares", p["shares"]) * p.get("entry_price", p["limit_price"]))
+        for s, v in held.items():
+            sec = sec_of.get(s, s)
+            dollars[sec] = dollars.get(sec, 0) + v
+            count[sec] = count.get(sec, 0) + 1
+        return dollars, count
+
     def entries(self, acct: Account, cands) -> list:
         blocked = news.entries_blocked(self.cfg, self.cal, self.now)
+        if not blocked and self.market_view and self.market_view.risk_off and \
+                self.cfg.get("news", {}).get("pause_on_risk_off", True):
+            blocked = f"risk-off market news: {self.market_view.summary}"
         cutoff = parse_hhmm(self.cfg["entry_timing"]["no_new_entries_after"])
         if blocked:
             self.act(f"no new entries: {blocked}")
@@ -135,13 +200,24 @@ class Engine:
         if self.contest.get("end") and self.today >= self.contest["end"]:
             blocked = "contest ends today"
         plans = []
-        exposure = acct.exposure + sum(p["shares"] * p["limit_price"] for p in self.st.positions.values()
-                                       if p["status"] == "pending")
+        # count what is held, pending entries, and room reserved for second halves not yet added
+        exposure = acct.exposure + sum(
+            (p["shares"] if p["status"] == "pending" else 0) * p["limit_price"]
+            + (p.get("add_shares", 0) or 0) * p.get("entry_price", p["limit_price"])
+            for p in self.st.positions.values())
         cash = acct.cash
+        sec_dollars, sec_count = self.sector_exposure(acct)
+        sec_of = self.cfg["universe"]["sector_of"]
         for c in cands:
             if c.status != READY:
                 continue
-            plan, why = make_plan(self.cfg, self.contest, self.cal, c, self.now, acct.equity, cash, exposure)
+            sec = sec_of.get(c.symbol, c.symbol)
+            if sec_count.get(sec, 0) >= self.cfg["sizing"].get("max_positions_per_sector", 99) and \
+                    c.symbol not in acct.positions:
+                self.act(f"{c.symbol} ready but {sec} already has {sec_count.get(sec, 0)} positions — diversifying")
+                continue
+            plan, why = make_plan(self.cfg, self.contest, self.cal, c, self.now, acct.equity, cash, exposure,
+                                  sec_dollars.get(sec, 0.0))
             if plan is None:
                 self.act(f"{c.symbol} ready but not sized: {why}")
                 continue
@@ -154,12 +230,16 @@ class Engine:
             if c.symbol in self.exited_today():
                 self.act(f"{c.symbol}: exited earlier today — no same-day re-entry")
                 continue
-            if self.order(Order(c.symbol, "buy", plan.shares, "limit", plan.limit_price, "day")):
+            if self.order(Order(c.symbol, "buy", plan.first_shares, "limit", plan.limit_price, "day")):
                 exposure += plan.shares * plan.limit_price
-                cash -= plan.shares * plan.limit_price
+                cash -= plan.first_shares * plan.limit_price
+                sec_dollars[sec] = sec_dollars.get(sec, 0) + plan.shares * plan.limit_price
+                sec_count[sec] = sec_count.get(sec, 0) + 1
                 if not self.dry:
                     self.st.positions[c.symbol] = {
-                        "symbol": c.symbol, "status": "pending", "shares": plan.shares, "limit_price": plan.limit_price,
+                        "planned_shares": plan.shares, "add_shares": plan.shares - plan.first_shares,
+                        "symbol": c.symbol, "status": "pending", "shares": plan.first_shares,
+                        "limit_price": plan.limit_price,
                         "target": plan.target, "stop": plan.stop, "time_stop": str(plan.time_stop),
                         "opened": self.now.isoformat(), "dip_pct": plan.dip_pct, "notes": plan.notes}
         return plans
@@ -184,6 +264,8 @@ class Engine:
                 lines.append(f"| {s} | {p['status']} | {p['shares']} | {p.get('entry_price', p['limit_price']):.2f} "
                              f"| {p['target']:.2f} | {p['stop']:.2f} | {p['time_stop']} |")
             lines.append("")
+        if self.market_view:
+            lines += [market_news(self.market_view), ""]
         lines += ["**Actions**", ""] + [f"- {a}" for a in self.actions or ["none"]] + ["", "**Scanner**", "",
                                                                                      scanner_table(cands), ""]
         if plans:

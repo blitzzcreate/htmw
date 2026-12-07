@@ -31,3 +31,9 @@ macro:             # the bot is flat by the close of the trading day BEFORE each
   - {date: 2027-06-09, name: FOMC decision}
   # TODO: add PCE (Personal Income & Outlays) and GDP release dates from bea.gov,
   # and CPI dates after February 2027 from bls.gov.
+
+# Seasonal / scheduled catalysts that favour specific names (score bonus on dips in these names
+# between `from` and `until`). The log's "Cyber Monday play" on AMZN is the model for this.
+catalysts:
+  - {from: 2026-11-27, until: 2026-12-01, name: Black Friday / Cyber Monday, symbols: [AMZN, SHOP, ONON, AEO]}
+  - {from: 2026-12-14, until: 2026-12-24, name: Holiday shopping, symbols: [AMZN, SHOP, AEO]}

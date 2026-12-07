@@ -26,6 +26,7 @@ class TradePlan:
     time_stop: dt.date
     target_shares: int
     stop_shares: int
+    first_shares: int
     status: str
     notes: str
 
@@ -37,7 +38,7 @@ def load_market(cfg: dict, provider, symbols: list[str] | None = None):
     return daily, intraday
 
 
-def scan(cfg, contest, cal: Calendar, provider, now, daily=None, intraday=None) -> list[Candidate]:
+def scan(cfg, contest, cal: Calendar, provider, now, daily=None, intraday=None, newsdesk=None) -> list[Candidate]:
     now = to_et(now)
     if daily is None:
         daily, intraday = load_market(cfg, provider)
@@ -46,28 +47,31 @@ def scan(cfg, contest, cal: Calendar, provider, now, daily=None, intraday=None) 
         # cheap pre-check before quote/earnings lookups
         c = evaluate(cfg, contest, cal, sym, now, daily, intraday, provider=None, earnings=[])
         if c.reason not in ("no dip",) and not c.reason.startswith(("fewer", "price $", "low average", "no price", "drop ")):
-            c = evaluate(cfg, contest, cal, sym, now, daily, intraday, provider=provider)
+            c = evaluate(cfg, contest, cal, sym, now, daily, intraday, provider=provider, newsdesk=newsdesk)
         out.append(c)
     order = {READY: 0, WATCH: 1, SKIP: 2}
     return sorted(out, key=lambda c: (order[c.status], -c.score, c.dip_pct))
 
 
 def make_plan(cfg, contest, cal: Calendar, c: Candidate, now, equity: float, cash: float,
-              exposure: float) -> tuple[TradePlan | None, str]:
+              exposure: float, sector_exposure: float = 0.0) -> tuple[TradePlan | None, str]:
     buf = cfg["entry_timing"]["entry_limit_buffer_pct"] / 100
     limit = round(c.price * (1 + buf), 2)
-    ex: Exits = exit_levels(cfg, limit, c.atr_pct)
-    shares, why = position_size(cfg, contest, equity, cash, exposure, limit, ex.target_pct)
+    ex: Exits = exit_levels(cfg, limit, c.atr_pct, c.symbol)
+    shares, why = position_size(cfg, contest, equity, cash, exposure, limit, ex.target_pct, ex.stop_pct,
+                                sector_exposure)
     if shares == 0:
         return None, why
+    si = cfg["sizing"].get("scale_in", {})
+    first = max(1, round(shares * si.get("first_fraction", 0.5))) if si.get("enabled") and shares > 1 else shares
     split = cfg["execution"]["exit_split"]
     t_sh = max(1, round(shares * split)) if shares > 1 else 0
     today = cal.trading_day_of(now)
-    notes = "; ".join(x for x in [c.reason, c.earnings_note,
+    notes = "; ".join(x for x in [c.reason, c.earnings_note, c.news_note, *c.notes,
                                   "with sector/market" if c.with_market else "stock-specific"] if x)
     return TradePlan(
         symbol=c.symbol, session=c.session, dip_pct=c.dip_pct,
         entry_low=round(c.confirm_level or c.price * 0.995, 2), entry_high=limit, limit_price=limit,
         shares=shares, target=ex.target, stop=ex.stop, target_pct=ex.target_pct, stop_pct=ex.stop_pct,
         time_stop=cal.add_trading_days(today, cfg["exits"]["hold_days"]),
-        target_shares=t_sh, stop_shares=shares - t_sh, status=c.status, notes=notes), ""
+        target_shares=t_sh, stop_shares=shares - t_sh, first_shares=first, status=c.status, notes=notes), ""

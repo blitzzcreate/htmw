@@ -7,7 +7,8 @@ Model (daily OHLCV, so intraday order of events is approximated conservatively):
   (idiosyncratic drops deeper than idiosyncratic_skip_dip_pct are skipped, as live).
 - Exits from day t+1: stop first if both stop and target trade in one bar (conservative), gaps fill at
   the open, time stop at the close of hold_days, flat at the close before macro events / holidays.
-- Commissions: one buy + two exit legs per trade.
+- Commissions: one buy + two exit legs per trade. Sizing, sector caps and cash reserve as live; the
+  two-half scale-in and the online-news filter are not modelled (no historical headlines).
 Data before Dec 6, 2026 has no overnight session; this model uses regular-session daily bars only.
 """
 from __future__ import annotations
@@ -123,8 +124,14 @@ def run_backtest(cfg: dict, contest: dict, daily: dict[str, pd.DataFrame], start
                     continue
                 cands.append((with_mkt, -dip, sym, entry, hist))
             for with_mkt, _, sym, entry, hist in sorted(cands, reverse=True):
-                ex = exit_levels(cfg, entry, atr_pct(hist, cfg["exits"]["atr_days"]))
-                shares, _ = position_size(cfg, contest, equity, cash, exposure, entry, ex.target_pct)
+                ex = exit_levels(cfg, entry, atr_pct(hist, cfg["exits"]["atr_days"]), sym)
+                sec = u["sector_of"].get(sym, sym)
+                sec_exp = sum(t.entry * t.shares for s2, t in open_t.items() if u["sector_of"].get(s2, s2) == sec)
+                n_sec = sum(1 for s2 in open_t if u["sector_of"].get(s2, s2) == sec)
+                if n_sec >= cfg["sizing"].get("max_positions_per_sector", 99):
+                    continue
+                shares, _ = position_size(cfg, contest, equity, cash, exposure, entry, ex.target_pct, ex.stop_pct,
+                                          sec_exp)
                 if shares == 0:
                     continue
                 cash -= entry * shares + commission

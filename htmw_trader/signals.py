@@ -29,6 +29,8 @@ class Candidate:
     market_dip: float | None = None
     with_market: bool = False
     earnings_note: str = ""
+    news_note: str = ""
+    news_headline: str = ""
     confirm: str = ""
     confirm_level: float | None = None
     atr_pct: float | None = None
@@ -102,8 +104,15 @@ def confirm_entry(cfg: dict, cal: Calendar, bars: pd.DataFrame, last_close_px: f
     return WATCH, "still falling (no higher low / OR-low reclaim yet)", None
 
 
+def active_catalyst(cfg: dict, symbol: str, day: dt.date) -> str | None:
+    for c in cfg.get("events", {}).get("catalysts", []):
+        if symbol in c.get("symbols", []) and c["from"] <= day <= c["until"]:
+            return c["name"]
+    return None
+
+
 def evaluate(cfg: dict, contest: dict, cal: Calendar, symbol: str, now, daily: dict, intraday: dict,
-             provider=None, earnings: list[dict] | None = None) -> Candidate:
+             provider=None, earnings: list[dict] | None = None, newsdesk=None) -> Candidate:
     now = to_et(now)
     sig = cfg["signal"]
     c = Candidate(symbol)
@@ -180,12 +189,34 @@ def evaluate(cfg: dict, contest: dict, cal: Calendar, symbol: str, now, daily: d
     if nxt and nxt > today and cal.trading_days_between(today, nxt) <= e_cfg["block_entry_within_days"]:
         c.reason = f"own earnings on {nxt}"
         return c
+    # online news: is it the company's own bad news, or external/market-wide factors?
+    ncfg = cfg.get("news", {})
+    positive = False
+    if newsdesk is not None and getattr(newsdesk, "enabled", True):
+        v = newsdesk.company(symbol, {"dip": dip, "sector_dip": c.sector_dip, "market_dip": c.market_dip})
+        c.news_headline = v.key_headline
+        levels = {"none": 0, "minor": 1, "major": 2}
+        if v.company_negative and levels.get(v.severity, 0) >= levels.get(ncfg.get("skip_on", "major"), 2):
+            c.reason = f"own news ({v.severity}, {v.method}): {v.reason}"
+            return c
+        if v.market_driven and not c.with_market:
+            c.with_market = True   # headlines explain the drop by external factors
+        positive = v.positive_catalyst
+        c.news_note = f"news ({v.method}): {v.reason}"
     if not c.with_market and not overreaction and dip <= -sig["idiosyncratic_skip_dip_pct"]:
         c.reason = "company-specific drop (sector and market flat)"
         return c
 
+    cat = active_catalyst(cfg, symbol, today)
+    is_etf = symbol in u.get("etfs", [])
     c.score = round(abs(dip) + (2.0 if c.with_market else 0) + (1.0 if overreaction else 0)
+                    + (ncfg.get("positive_catalyst_bonus", 1.0) if positive or cat else 0)
+                    + (1.0 if is_etf else 0)
                     - (c.spread_pct or 0) * 5, 2)
+    if cat:
+        c.notes.append(f"catalyst: {cat}")
+    if is_etf:
+        c.notes.append("ETF: cleanest dip")
     if c.session != REGULAR:
         c.status, c.reason = WATCH, f"{c.session} dip — fills only in the regular session"
         return c
