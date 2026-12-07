@@ -180,9 +180,7 @@ class HTMWBroker(Broker):
         log.error("visible text: %s", text.replace(self.user, "<username>") if self.user else text)
 
     def select_contest(self):
-        el = self._loc(self.sel["contest_select"], required=False)
-        if el is None:
-            return
+        el = self._loc(self.sel["contest_select"])
         for o in el.locator("option").all():
             if o.inner_text().strip().lower() == self.contest.strip().lower():
                 if o.get_attribute("value") != el.input_value():
@@ -332,6 +330,10 @@ class HTMWBroker(Broker):
                   tag: e.tagName, id: e.id, name: e.name, type: e.type,
                   label: (e.labels && e.labels[0] ? e.labels[0].innerText : '') || e.placeholder || e.innerText || e.value,
                   options: e.tagName === 'SELECT' ? [...e.options].map(o => o.text) : undefined }))""")
-            report[key] = {"url": self.page.url, "controls": controls,
+            links = self.page.evaluate("""() => [...document.querySelectorAll('a[href], button, input[type=submit], input[type=button]')]
+                .filter(e => e.offsetParent !== null)
+                .map(e => [e.tagName, e.id, (e.innerText || e.value || '').trim().slice(0, 40), (e.getAttribute('href') || '').slice(0, 100)])
+                .filter(x => /order|trade|preview|place|confirm|cancel|account|portfolio|history/i.test(x.join(' ')))""")
+            report[key] = {"url": self.page.url, "controls": controls, "links": links,
                            "tables": [list(map(str, t.columns)) for t in self._tables()]}
         return report

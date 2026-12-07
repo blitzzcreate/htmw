@@ -18,18 +18,18 @@ login:
              "css:form input[type='submit']", "css:form button[type='submit']"]
   logged_in_text: ["Log Out", "Logout", "Sign Out", "My Portfolio"]
 
-contest_select: ["css:select#tournamentId", "css:select[name*='ournament']", "css:select[id*='ontest']", "css:select[name*='ontest']"]
+contest_select: ["css:select#ddlTournaments", "css:select#tournamentId", "css:select[name*='ournament']", "css:select[id*='ontest']", "css:select[name*='ontest']"]
 
 balances:
   equity_labels: ["Portfolio Value", "Account Value", "Total Value", "Net Worth"]
   cash_labels: ["Cash Balance", "Cash", "Buying Power"]
 
 trade:
-  symbol:   ["css:#Symbol", "css:input[name='Symbol']", "label:Symbol", "placeholder:Symbol"]
+  symbol:   ["css:#tbSymbol", "css:#Symbol", "css:input[name='Symbol']", "label:Symbol", "placeholder:Symbol"]
   action:   ["css:#ddlOrderSide", "css:select[name*='OrderSide']", "label:Action", "label:Transaction"]
-  quantity: ["css:#Quantity", "css:input[name='Quantity']", "label:Quantity", "label:Shares"]
+  quantity: ["css:#tbQuantity", "css:#Quantity", "css:input[name='Quantity']", "label:Quantity", "label:Shares"]
   order_type: ["css:#ddlOrderType", "css:select[name*='OrderType']", "label:Order Type", "label:Price Type"]
-  price:    ["css:#Price", "css:input[name='Price']", "css:#LimitPrice", "label:Price", "label:Limit Price", "label:Stop Price"]
+  price:    ["css:#tbPrice", "css:#Price", "css:input[name='Price']", "css:#LimitPrice", "label:Price", "label:Limit Price", "label:Stop Price"]
   duration: ["css:#ddlOrderExpiration", "css:select[name*='Expir']", "css:select[name*='Duration']", "label:Order Term", "label:Duration"]
   preview:  ["css:#btn-preview-order", "role:button:Preview Order", "role:button:Preview", "text:Preview Order"]
   confirm:  ["css:#btn-place-order", "role:button:Place Order", "role:button:Confirm Order", "role:button:Confirm", "text:Place Order"]

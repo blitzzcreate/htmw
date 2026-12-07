@@ -1,5 +1,5 @@
 <html><body><a>Log Out</a>
-<select id="tournamentId"><option value="1">LWHS Investment Club 2027</option><option value="2">Shoda's 5th period AP Econ 2026</option></select>
+<select id="ddlTournaments"><option value="1">LWHS Investment Club 2027</option><option value="2">Shoda's 5th period AP Econ 2026</option></select>
 <select id="ddlOrderSide"><option value="1">Buy</option><option value="2">Sell</option><option value="3">Short</option><option value="4">Cover</option></select>
 <input id="Symbol"><input id="Quantity">
 <select id="ddlOrderType"><option value="1">Market</option><option value="2">Limit</option><option value="3">Stop</option><option value="4">Trailing Stop $</option></select>

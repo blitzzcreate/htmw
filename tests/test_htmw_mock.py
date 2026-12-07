@@ -47,7 +47,7 @@ def test_reads_and_orders(site, tmp_path):
     try:
         acct = b.account()
         assert acct.equity == 101234.50 and acct.cash == 91000.0
-        assert b.page.locator("#tournamentId").input_value() == "2"   # contest switched
+        assert b.page.locator("#ddlTournaments").input_value() == "2"   # contest switched
         assert acct.positions["NVDA"].shares == 75
         orders = b.open_orders()
         assert orders[0].symbol == "NVDA" and orders[0].side == "sell" and orders[0].type == "limit"

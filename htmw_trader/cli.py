@@ -145,6 +145,8 @@ def cmd_diagnose(cfg, a):
     for key in ("balances", "positions", "orders", "trade"):
         r = rep.get(key) or {}
         print(f"=== {key}: {r.get('url') or r.get('error')}")
+        for l in r.get("links", [])[:60]:
+            print(f"  link: {l}")
         for t in r.get("tables", []):
             print(f"  table: {t}")
         for c in r.get("controls", []):
