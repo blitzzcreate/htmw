@@ -48,6 +48,7 @@ daytrade:
   sell_unmanaged: true        # positions the bot didn't buy today are sold too: cash every night
   bar_interval: 1m
   poll_seconds: 60            # during the watched windows
+  check_minutes: 20           # between them
   backtest:
     entry_slippage_pct: 0.05
     stop_slippage_pct: 0.1

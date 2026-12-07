@@ -289,8 +289,8 @@ def cmd_daytrade_loop(cfg, a):
                   dt.datetime.combine(d, dt.time.fromisoformat(dc["watch_open_until"]), tzinfo=ET))
     watch_close = (close_dt - dt.timedelta(minutes=dc["watch_close_minutes"]),
                    close_dt + dt.timedelta(minutes=a.after_close_minutes))
-    if a.minutes:                                   # manual: run this long
-        stop_at = start + dt.timedelta(minutes=a.minutes)
+    if a.minutes:                                   # run this long (never past the close)
+        stop_at = min(start + dt.timedelta(minutes=a.minutes), watch_close[1])
     elif watch_open[0] <= start < watch_open[1]:    # around the open: watch every minute for the buys
         stop_at = watch_open[1]
     elif watch_close[0] <= start < watch_close[1]:  # last stretch: watch every minute, sell everything
@@ -342,9 +342,17 @@ def cmd_daytrade_loop(cfg, a):
             n += 1
             if final:
                 break
-            # pre-open: picks need doing once; check every 5 minutes. Session: every `poll` seconds.
-            nxt = poll if now >= cal.regular_open_dt(now.date()) - dt.timedelta(minutes=2) else 300
-            time.sleep(max(5, min(nxt, (stop_at - now_et()).total_seconds())))
+            # every minute in the watch windows (9:20-10:00, 3:40-4:02), otherwise every 20 minutes,
+            # waking up for the start of the next window
+            now = now_et()
+            if watch_open[0] <= now < watch_open[1] or watch_close[0] <= now < watch_close[1]:
+                nxt = poll
+            else:
+                nxt = dc.get("check_minutes", 20) * 60
+                for w in (watch_open[0], watch_close[0]):
+                    if now < w:
+                        nxt = min(nxt, (w - now).total_seconds())
+            time.sleep(max(5, min(nxt, (stop_at - now).total_seconds())))
     finally:
         stack.close()
     return rc
