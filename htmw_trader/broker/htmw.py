@@ -154,11 +154,30 @@ class HTMWBroker(Broker):
         self._loc(s["password"]).fill(self.pw)
         self._loc(s["submit"]).click()
         self.page.wait_for_load_state("networkidle")
+        self._settle()
         body = self.page.inner_text("body")
         if "/login" in self.page.url.lower() and not any(t in body for t in s["logged_in_text"]):
             self.snapshot("login-failed")
-            raise HTMWError("login failed — check HTMW_USERNAME / HTMW_PASSWORD")
+            self._describe_failure()
+            raise HTMWError("login failed — check HTMW_USERNAME / HTMW_PASSWORD (see the log above for what the page said)")
         log.info("logged in to HTMW")
+
+    def _describe_failure(self):
+        """Log what the login page shows (messages and form fields, never field values)."""
+        p = self.page
+        log.error("login page: url=%s title=%r", p.url, p.title())
+        msgs = p.evaluate("""() => [...document.querySelectorAll(
+              '.validation-summary-errors, .field-validation-error, .error, .alert, [class*=error], [class*=alert], [role=alert]')]
+            .map(e => e.innerText.trim()).filter(t => t && t.length < 300)""")
+        log.error("messages on page: %s", sorted(set(msgs))[:10] or "none")
+        controls = p.evaluate("""() => [...document.querySelectorAll('form, input, button, a[href*=login], a[href*=Login], iframe')]
+            .map(e => [e.tagName, e.id, e.name || '', e.type || '', (e.action || e.href || e.src || '').slice(0, 120),
+                       (e.innerText || e.value && e.type !== 'password' && e.type !== 'text' && e.type !== 'email' ? (e.innerText || e.value) : '').trim().slice(0, 40),
+                       e.offsetParent !== null])""")
+        for c in controls[:40]:
+            log.error("element: %s", c)
+        text = re.sub(r"\s+", " ", p.inner_text("body"))[:800]
+        log.error("visible text: %s", text.replace(self.user, "<username>") if self.user else text)
 
     def select_contest(self):
         el = self._loc(self.sel["contest_select"], required=False)
