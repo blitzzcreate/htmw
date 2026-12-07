@@ -296,3 +296,20 @@ def test_allocate_scales_with_confidence_and_risk():
     # never more than invest_pct of equity in total, never below the minimum
     sizes = allocate(dc, {}, 50000, [strong, strong, strong, weak])
     assert sum(sizes) <= 50000 * 0.88 + 0.05 and min(sizes) >= 6000
+
+
+def test_email_analysis(tmp_path):
+    import json
+    from htmw_trader.daily_summary import analysis
+    day = "2026-12-07"
+    hist = [
+        {"symbol": "AEO", "day_trade": True, "closed": f"{day}T14:10:00-05:00", "opened": f"{day}T09:45:00-05:00",
+         "entry_price": 20.18, "exit_price": 19.80, "shares": 1000, "exit_reason": "stop hit", "target_pct": 3.0},
+        {"symbol": "CRWD", "day_trade": True, "closed": f"{day}T15:57:00-05:00", "opened": f"{day}T09:45:00-05:00",
+         "entry_price": 247.5, "exit_price": 249.0, "shares": 80, "exit_reason": "end of day", "target_pct": 3.0},
+    ]
+    picks = [{"symbol": "PANW", "status": "skipped", "why": "still falling at 10:00"}]
+    (tmp_path / "x.json").write_text(json.dumps({"history": hist, "day": {"date": day, "picks": picks}}))
+    out = " ".join(analysis(tmp_path, "x", __import__("datetime").date(2026, 12, 7), 1.0, {"AEO": (-380.0, -1.9)}))
+    assert "2 day trades, 1 up and 1 down" in out and "AEO hit the stop" in out
+    assert "CRWD never reached either and was sold at 3:55" in out and "PANW (still falling at 10:00)" in out

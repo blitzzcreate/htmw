@@ -83,6 +83,81 @@ def _positions(state_dir: Path, key: str) -> list[str]:
     return out
 
 
+def _fmt_t(iso: str | None) -> str:
+    try:
+        return dt.datetime.fromisoformat(iso).strftime("%-I:%M %p").lower()
+    except (TypeError, ValueError):
+        return "?"
+
+
+def analysis(state_dir: Path, key: str, day: dt.date, fee: float = 0.0,
+             fills: dict[str, tuple[float, float]] | None = None) -> list[str]:
+    """A few sentences on how the day went, from the bot's own record of today's trades: what was
+    bought and why, what hit its target or stop or was sold at the close, and what stands out.
+    P&L comes from HTMW's fills (`fills`: symbol -> (P&L, %) from today's "sold:" lines) where the bot
+    saw them, otherwise from the bot's own prices, so it can be off by a little."""
+    p = state_dir / f"{key}.json"
+    if not p.exists():
+        return []
+    data = json.loads(p.read_text())
+    rec = data.get("day") or {}
+    picks = rec.get("picks", []) if rec.get("date") == str(day) else []
+    done = [h for h in data.get("history", []) if h.get("day_trade") and str(h.get("closed", "")).startswith(str(day))
+            and h.get("entry_price") and h.get("exit_price")]
+    if not done and not picks:
+        return ["No day trades today: no stock dipped cleanly enough the day before to be worth buying."]
+    out = []
+    if done:
+        rows = []
+        for h in done:
+            e, x, n = float(h["entry_price"]), float(h["exit_price"]), int(h.get("shares") or 0)
+            reason = str(h.get("exit_reason") or "")
+            kind = "target" if "target" in reason else "stop" if "stop" in reason else "close"
+            pnl, pct = (fills or {}).get(h["symbol"], (n * (x - e) - 2 * fee, (x / e - 1) * 100))
+            rows.append((h["symbol"], pnl, pct, kind, h))
+        net = sum(r[1] for r in rows)
+        wins = [r for r in rows if r[1] > 0]
+        by = {k: [r[0] for r in rows if r[3] == k] for k in ("target", "stop", "close")}
+        out.append(f"{len(rows)} day trade{'s' if len(rows) != 1 else ''}, {len(wins)} up and {len(rows) - len(wins)} down, "
+                   f"about {'-' if net < 0 else '+'}${abs(net):,.0f} after commissions.")
+        parts = []
+        if by["target"]:
+            parts.append(f"{', '.join(by['target'])} reached the target")
+        if by["stop"]:
+            parts.append(f"{', '.join(by['stop'])} hit the stop")
+        if by["close"]:
+            parts.append(f"{', '.join(by['close'])} never reached either and {'was' if len(by['close']) == 1 else 'were'} sold at 3:55")
+        joined = "; ".join(parts)
+        out.append(joined[:1].upper() + joined[1:] + ".")
+        best, worst = max(rows, key=lambda r: r[1]), min(rows, key=lambda r: r[1])
+        if len(rows) > 1:
+            m = lambda v: f"{'-' if v < 0 else '+'}${abs(v):,.0f}"
+            out.append(f"Best: {best[0]} {best[2]:+.1f}% ({m(best[1])}). Worst: {worst[0]} {worst[2]:+.1f}% ({m(worst[1])}).")
+        # what stands out
+        notes = []
+        first = min((h.get("opened") or "" for *_, h in rows), default="")
+        if first and dt.datetime.fromisoformat(first).time() > dt.time(11, 0):
+            notes.append(f"the buys only went in at {_fmt_t(first)}, so the bounces had a short afternoon to happen")
+        if by["close"] and not by["target"]:
+            moves = [r[2] for r in rows if r[3] == "close"]
+            need = sum(float(r[4].get("target_pct") or 0) for r in rows if r[3] == "close") / len(moves)
+            notes.append(f"the stocks sold at the close moved {min(moves):+.1f}% to {max(moves):+.1f}%, well short of the "
+                         f"~{need:.1f}% targets: a quiet day for them rather than the bounce they were picked for")
+        if len(by["stop"]) >= max(2, len(rows) // 2 + 1):
+            notes.append("most picks kept falling into their stops: the dips weren't finished, so the market was "
+                         "probably still selling off")
+        if by["target"] and not by["stop"] and net > 0:
+            notes.append("the bounces came as expected")
+        if fee >= 5:
+            notes.append(f"commissions cost ${2 * fee * len(rows):,.0f}")
+        if notes:
+            out.append("What stood out: " + "; ".join(notes) + ".")
+    skipped = [r for r in picks if r.get("status") == "skipped"]
+    if skipped:
+        out.append("Not bought: " + "; ".join(f"{r['symbol']} ({r.get('why', '')})" for r in skipped) + ".")
+    return out
+
+
 def build(cfg: dict, reports_dir: str | Path, state_dir: str | Path, day: dt.date) -> tuple[str, str] | None:
     """Returns (subject, body), or None when there is no report for `day`."""
     reports_dir, state_dir = Path(reports_dir), Path(state_dir)
@@ -121,6 +196,13 @@ def build(cfg: dict, reports_dir: str | Path, state_dir: str | Path, day: dt.dat
         lines += ["", "Bot-managed positions now:"] + [f"  {p}" for p in pos or ["none"]]
         if d.errors:
             lines += ["", "Problems:"] + [f"  {e}" for e in d.errors[-5:]]
+        fills = {}
+        for a in sold:
+            if fm := re.search(r"sold: \d+ (\S+) @ .*?P&L ([+-][\d,.]+), ([+-][\d.]+)%", a):
+                fills[fm.group(1)] = (_num(fm.group(2)), float(fm.group(3)))
+        how = analysis(state_dir, c["key"], day, float(c.get("commission", 0.0)), fills)
+        if how:
+            lines += ["", "How the day went:"] + [f"  {x}" for x in how]
         lines += ["", f"({d.runs} runs today)", ""]
     subject = f"HTMW bot {day:%a %b %-d}{' [dry run]' if mode != 'live' else ''}: " + \
               (" · ".join(heads) if heads else "no account data")

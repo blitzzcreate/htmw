@@ -34,7 +34,8 @@ Yahoo Finance (`yfinance`). Orders go into HTMW through the website, using a hea
 
 The day's trades for both contests are emailed at 4:15 pm on weekdays, by the daytrade run that sold everything at
 the close (the `daily-summary` workflow is the backup at 4:45 pm, and can be run by hand): equity and
-the day's change, every order placed or filled, positions with their target and stop, and any errors.
+the day's change, every order placed or filled, positions with their target and stop, any errors, and a
+short "How the day went" analysis (what hit its target or stop, what was sold at the close, what stood out).
 It sends from a Gmail account (Microsoft blocks automated sign-in for Outlook senders) to any address,
 e.g. your Outlook inbox. Set up:
 
