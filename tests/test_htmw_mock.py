@@ -36,6 +36,7 @@ def broker(site, tmp_path, dry):
     sel["base_url"] = site
     sel["urls"]["login"] = "/login/index.html"
     sel["urls"]["orders"] = "/trading/orderhistory"
+    sel["urls"]["order_history"] = "/trading/orderhistory"
     try:
         return HTMWBroker("u", "p", "Shoda's 5th period AP Econ 2026", dry_run=dry, debug_dir=tmp_path,
                           selectors=sel).__enter__()
@@ -66,5 +67,15 @@ def test_dry_run_never_confirms(site, tmp_path):
         assert b.place_order(Order("MU", "buy", 50, "limit", 101.5, "day"))
         assert "Order Placed" not in b.page.inner_text("body")
         assert b.page.locator("#ddlOrderSide").input_value() == "1"
+    finally:
+        b.__exit__(None, None, None)
+
+
+def test_rejected_at_preview_returns_false(site, tmp_path):
+    """If HTMW shows no confirm button after preview (validation error), the order is not placed."""
+    b = broker(site, tmp_path, dry=False)
+    try:
+        b.sel["trade"]["confirm"] = ["css:#does-not-exist"]
+        assert b.place_order(Order("NVDA", "buy", 1, "limit", 1.0, "day")) is False
     finally:
         b.__exit__(None, None, None)

@@ -302,20 +302,49 @@ class HTMWBroker(Broker):
         self._loc(t["preview"]).click()
         self._settle()
         desc = f"{o.side} {o.qty} {o.symbol} {o.type}{' @ %.2f' % o.price if o.price else ''} {o.duration}"
-        body = self.page.inner_text("body").lower()
-        errs = [e for e in t["error_text"] if e.lower() in body]
+        confirm = self._loc(t["confirm"], required=False)
+        if confirm is None:
+            # HTMW rejected the order at preview (e.g. "Fill price must not be below minimum $5.00")
+            self.snapshot(f"rejected-{o.symbol}")
+            log.error("HTMW rejected %s at preview: %s", desc, self._page_messages())
+            return False
         if self.dry_run:
             self.snapshot(f"preview-{o.symbol}-{o.side}-{o.type}")
-            log.info("[dry-run] previewed %s%s", desc, f" (page mentions: {errs})" if errs else "")
+            log.info("[dry-run] previewed %s (not confirmed)", desc)
             return True
-        self._loc(t["confirm"]).click()
+        confirm.click()
         self._settle()
         body = self.page.inner_text("body")
-        if any(s.lower() in body.lower() for s in t["success_text"]):
+        if any(x.lower() in body.lower() for x in t["success_text"]) or self._order_in_history(o):
             log.info("placed %s", desc)
             return True
         self.snapshot(f"order-failed-{o.symbol}")
-        log.error("order may have failed: %s", desc)
+        log.error("order not found after confirming %s: %s", desc, self._page_messages())
+        return False
+
+    def _page_messages(self) -> list[str]:
+        try:
+            msgs = self.page.evaluate("""() => [...document.querySelectorAll(
+                  '.validation-summary-errors, .field-validation-error, .error, .alert, [class*=error], [class*=alert], [role=alert], .callout')]
+                .filter(e => e.offsetParent !== null).map(e => e.innerText.trim()).filter(t => t && t.length < 300)""")
+            return sorted(set(msgs))[:5]
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _order_in_history(self, o: Order) -> bool:
+        """After confirming, look for the order (open or filled) in HTMW's order history."""
+        self.page.goto(self.sel["base_url"] + self.sel["urls"]["order_history"])
+        self.page.wait_for_load_state("networkidle")
+        self.select_contest()
+        for tbl in self._tables():
+            sym, qty = _col(tbl, "symbol"), _col(tbl, "quantity", "qty")
+            side = next((c for c in tbl.columns if str(c).strip().lower() == "order"), None)
+            if sym is None or qty is None:
+                continue
+            for _, r in tbl.head(10).iterrows():
+                if (str(r[sym]).strip().split()[:1] == [o.symbol] and int(abs(_num(r[qty]) or 0)) == o.qty
+                        and (side is None or o.side in str(r[side]).lower())):
+                    return True
         return False
 
     # --- diagnostics -----------------------------------------------------------------------

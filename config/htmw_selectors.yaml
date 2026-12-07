@@ -8,6 +8,7 @@ urls:
   balances: /accounting/accountbalance
   positions: /accounting/openpositions
   orders: /trading/orderhistory?status=Open
+  order_history: /trading/orderhistory
   trade: /trading/equities
 
 login:
