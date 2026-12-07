@@ -342,8 +342,9 @@ def check(cfg, cal, eng: Engine, b: SimBroker, st: State, now, out: list[str]):
             out.append(f"{tag}: {s} held but not managed by the bot")
     # 3. flat during event pauses
     for name, deadline, resume in news.event_windows(cfg, cal, now.date()):
-        if deadline <= now < resume and acct.positions and name != "own earnings":
-            out.append(f"{tag}: still holding {sorted(acct.positions)} during '{name}' pause "
+        held = [s for s in acct.positions if st.positions.get(s, {}).get("kept_through") != name]
+        if deadline <= now < resume and held and name != "own earnings":
+            out.append(f"{tag}: still holding {sorted(held)} during '{name}' pause "
                        f"({deadline:%a %H:%M}-{resume:%a %H:%M})")
     # 4. exposure cap (only check right after entries)
     cap = cfg["sizing"]["max_total_exposure_pct"]

@@ -101,8 +101,9 @@ leave manual holdings alone.
   `python -m htmw_trader news NVDA AMD`.
 - **Timing:** on gap-down days, waits 20 minutes after the open. Buys only after a higher low or a
   reclaim of the 15-minute opening-range low.
-- **Size:** 7.5% of equity, clamped to $5–10K. Wider stops mean smaller trades: at most 0.5% of
-  equity is at risk per trade, so a 10% stop (like CRWV in the log) gets $5K. Stays under 50% total
+- **Size:** 7.5% of equity, clamped to $5–10K (LWHS: 12%, clamped to $10–20K, so fewer, bigger
+  trades pay the $10 commissions). Wider stops mean smaller trades: at most 0.5% of
+  equity is at risk per trade, so a 10% stop (like CRWV in the log) gets $5K. Stays under 80% total
   exposure, 25% per sector, 2 positions per sector and the contest's 25% position limit. Always keeps
   2% in cash. Skips trades whose target profit is less than 3× the commissions.
 - **Two-half entries** (from the log: "buy in two halves", "70 now and 70 later"): buys half first.
@@ -114,8 +115,14 @@ leave manual holdings alone.
   in `config/events.yaml` (e.g. Cyber Monday for AMZN) boost a dip's score. The universe includes the
   log's non-tech names (MPC, VLO, SFM, HRL, ONON, AEO, RKLB) for diversification.
 - **Exits:** target +4% and stop −3%. Volatile names get a wider stop (1.5 × ATR%, at most 10%) and a
-  +5% target. `exits.stop_overrides` pins a stop per stock (e.g. `{CRWV: 10, AMD: 6}`). Time stop is 5
-  trading days.
+  +5% target. `exits.stop_overrides` pins a stop per stock (e.g. `{CRWV: 10, AMD: 6}`). Time stop is 3
+  trading days. At +1.5% the stop moves to break-even (entry + 0.2%).
+  `execution.exit_mode`: `split` (default) rests a limit target and a stop at HTMW; `bot` has the bot
+  sell at the target or stop itself, with a backup stop at HTMW 3% below the stop.
+- **Events:** flattens before FOMC, CPI and PCE (`exits.flatten_macro_pattern`), not GDP. Positions up
+  at least 1.5% are kept through those events, with the stop raised to break-even. Holidays, early
+  closes and a stock's own earnings still close every position. NFLX is out of the universe: it lost
+  money in both the 2025 and 2026 backtests.
 - **Night trading** (`execution.htmw_night_fills: true`): the bot also trades the overnight, pre-market and
   after-hours sessions. Rules there: stricter volume and spread filters, a higher low within the session
   before buying, no market orders (limits 0.5% through the last price), unfilled entries cancelled after

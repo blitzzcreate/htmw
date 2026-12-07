@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 
 from .config import parse_hhmm
 from .sessions import PREMARKET, ET, Calendar, to_et
@@ -66,8 +67,9 @@ def event_windows(cfg: dict, cal: Calendar, today: dt.date, earnings: dict | Non
             out.append((name, _close_dt(cal, day) - buf, cal.regular_open_dt(cal.next_trading_day(day))))
 
     if ex.get("flatten_before_macro", True):
+        pat = re.compile(ex.get("flatten_macro_pattern") or ".", re.I)
         for e in cfg["events"]["macro"]:
-            if e["date"] >= today - dt.timedelta(days=1):
+            if e["date"] >= today - dt.timedelta(days=1) and pat.search(e["name"]):
                 add_release(e["name"], e["date"], parse_hhmm(e.get("time", "08:30")), short_pause_ok=True)
     if ex.get("flatten_before_holidays", True):
         for d in cfg["events"]["holidays"]:
@@ -83,14 +85,23 @@ def event_windows(cfg: dict, cal: Calendar, today: dt.date, earnings: dict | Non
     return sorted(out, key=lambda w: w[1])
 
 
-def flatten_reason(cfg: dict, cal: Calendar, now, earnings: dict | None = None) -> str | None:
-    """Flatten when within `flatten_lead_minutes` of an event deadline (or already in the pause)."""
+NON_MACRO_EVENTS = ("market holiday", "early close", "own earnings")
+
+
+def flatten_event(cfg: dict, cal: Calendar, now, earnings: dict | None = None):
+    """The event window (name, deadline, resume) to be flat for now, if any."""
     now = to_et(now)
     lead = dt.timedelta(minutes=cfg["exits"].get("flatten_lead_minutes", 25))
-    for name, deadline, resume in event_windows(cfg, cal, now.date(), earnings):
-        if deadline - lead <= now < resume:
-            return f"{name}: flat by {deadline:%a %H:%M}, resume {resume:%a %H:%M}"
+    for w in event_windows(cfg, cal, now.date(), earnings):
+        if w[1] - lead <= now < w[2]:
+            return w
     return None
+
+
+def flatten_reason(cfg: dict, cal: Calendar, now, earnings: dict | None = None) -> str | None:
+    """Flatten when within `flatten_lead_minutes` of an event deadline (or already in the pause)."""
+    w = flatten_event(cfg, cal, now, earnings)
+    return f"{w[0]}: flat by {w[1]:%a %H:%M}, resume {w[2]:%a %H:%M}" if w else None
 
 
 def entries_blocked(cfg: dict, cal: Calendar, now) -> str | None:

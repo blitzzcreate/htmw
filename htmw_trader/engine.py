@@ -8,7 +8,7 @@ import pandas as pd
 
 from . import news
 from .broker.base import Account, Broker, Order
-from .config import parse_hhmm, scale_in_enabled
+from .config import for_contest, parse_hhmm, scale_in_enabled
 from .report import market_news, movers_table, plan_text, scanner_table
 from .scanner import load_market, make_plan, scan
 from .sessions import REGULAR, Calendar, to_et
@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 
 class Engine:
     def __init__(self, cfg: dict, contest: dict, broker: Broker, provider, state: State, now=None, newsdesk=None):
+        cfg = for_contest(cfg, contest)        # the contest's own settings (e.g. LWHS: bigger positions)
         self.cfg, self.contest, self.broker, self.provider, self.st = cfg, contest, broker, provider, state
         self.news = newsdesk
         self.market_view = None
@@ -59,7 +60,17 @@ class Engine:
         self.act(f"{'placed' if ok else 'FAILED'}: {o.side} {o.qty} {o.symbol} {o.type}{px} {o.duration.upper()}")
         return ok
 
+    def bot_exits(self) -> bool:
+        """exit_mode 'bot': the bot sells at the target and the stop itself (one sale = one commission);
+        HTMW holds only a backup stop further down, in case the price collapses between runs."""
+        return self.cfg["execution"].get("exit_mode", "split") == "bot"
+
     def place_exit_legs(self, sym: str, p: dict, shares: int):
+        if self.bot_exits():
+            backup = round(p["stop"] * (1 - self.cfg["execution"].get("backup_stop_extra_pct", 3.0) / 100), 2)
+            ok = self.order(Order(sym, "sell", shares, "stop", backup, "gtc"))
+            p.update(legs_placed=ok and not self.dry, leg_shares=shares, backup_stop=backup, exit_mode="bot")
+            return ok
         split = self.cfg["execution"]["exit_split"]
         t_sh = round(shares * split) if shares > 1 else 0
         ok = True
@@ -99,6 +110,7 @@ class Engine:
             self.adopt(acct, orders)
         if self.can_trade():
             self.forced_exits(acct)
+            self.watch_exits(acct)
             self.scale_in(acct, orders)
         cands = scan(self.cfg, c, self.cal, self.provider, self.now, daily, intraday, newsdesk=self.news)
         plans = self.entries(acct, cands) if self.can_trade() else []
@@ -250,8 +262,11 @@ class Engine:
             days = self.cal.trading_days_between(dt.date.fromisoformat(p["entry_day"]), self.today)
             earn = news.next_earnings_event(self.provider.earnings(sym), self.today) \
                 if self.cfg["exits"]["flatten_before_earnings"] else None
-            reason = (f"time stop ({days} trading days)" if days >= hold else
-                      news.flatten_reason(self.cfg, self.cal, self.now, earn))
+            reason = f"time stop ({days} trading days)" if days >= hold else None
+            if not reason and (w := news.flatten_event(self.cfg, self.cal, self.now, earn)):
+                reason = f"{w[0]}: flat by {w[1]:%a %H:%M}, resume {w[2]:%a %H:%M}"
+                if self.keep_through(sym, p, w[0], acct):
+                    reason = None
             if not reason and self.news is not None and self.news.enabled and \
                     self.cfg.get("news", {}).get("exit_on_major_news", True):
                 v = self.news.company(sym, {})
@@ -260,6 +275,66 @@ class Engine:
             if reason:
                 p["status_reason"] = reason
                 self.sell_all(sym, acct.positions[sym].shares, reason)
+
+    def price_of(self, sym: str, acct: Account) -> float | None:
+        """Latest price: the data feed, or HTMW's own positions page if the feed has nothing."""
+        px = self.prices.get(sym)
+        h = acct.positions.get(sym)
+        if not px and h and h.shares and h.market_value:
+            px = h.market_value / h.shares
+        return px
+
+    def gain_pct(self, sym: str, p: dict, acct: Account) -> float | None:
+        px, entry = self.price_of(sym, acct), p.get("entry_price")
+        return (px / entry - 1) * 100 if px and entry else None
+
+    def keep_through(self, sym: str, p: dict, event: str, acct: Account) -> bool:
+        """Hold a winner through a Fed/CPI-type release instead of selling it (and paying two commissions
+        to get back in). Holidays, early closes and the stock's own earnings still mean selling."""
+        keep = self.cfg["exits"].get("event_keep_winners_min_gain_pct")
+        if keep is None or event in news.NON_MACRO_EVENTS:
+            return False
+        g = self.gain_pct(sym, p, acct)
+        if g is None or g < keep:
+            return False
+        if p.get("kept_through") != event:
+            p["kept_through"] = event
+            be = round(p["entry_price"] * 1.002, 2)
+            note = ""
+            if p["stop"] < be:                      # lock in at least break-even while holding through it
+                p["stop"] = be
+                note = f", stop raised to break-even {be:.2f}"
+                if not self.bot_exits():
+                    self.broker.cancel_orders(sym)
+                    self.place_exit_legs(sym, p, acct.positions[sym].shares)
+            self.act(f"holding {sym} through {event} ({g:+.1f}%){note}")
+        return True
+
+    def watch_exits(self, acct: Account):
+        """Move stops to break-even on winners; in exit_mode 'bot', sell at the target or the stop.
+        Runs only when HTMW fills (regular session), so stops use regular-session prices."""
+        ex = self.cfg["exits"]
+        trig, lock = ex.get("breakeven_trigger_pct"), ex.get("breakeven_lock_pct", 0.2)
+        for sym, p in list(self.st.positions.items()):
+            if p["status"] != "open" or sym not in acct.positions or not p.get("legs_placed"):
+                continue
+            px, entry = self.price_of(sym, acct), p.get("entry_price")
+            if not px or not entry:
+                continue
+            be = round(entry * (1 + lock / 100), 2)
+            if trig is not None and px >= entry * (1 + trig / 100) and p["stop"] < be:
+                p["stop"] = be
+                self.act(f"{sym} up {(px / entry - 1) * 100:+.1f}%: stop raised to break-even {be:.2f}")
+                if not self.bot_exits():
+                    self.broker.cancel_orders(sym)
+                    self.place_exit_legs(sym, p, acct.positions[sym].shares)
+            if not self.bot_exits():
+                continue
+            reason = ("target hit" if px >= p["target"] else
+                      ("break-even stop hit" if p["stop"] >= entry else "stop hit") if px <= p["stop"] else None)
+            if reason:
+                p["status_reason"] = reason
+                self.sell_all(sym, acct.positions[sym].shares, f"{reason} @ {px:.2f}")
 
     def scale_in(self, acct: Account, orders: list[Order]):
         """Add the second half of a position, only while it is not losing and within the add window."""
