@@ -114,7 +114,8 @@ leave manual holdings alone.
   in `config/events.yaml` (e.g. Cyber Monday for AMZN) boost a dip's score. The universe includes the
   log's non-tech names (MPC, VLO, SFM, HRL, ONON, AEO, RKLB) for diversification.
 - **Exits:** target +4% and stop −3%. Volatile names get a wider stop (1.5 × ATR%, at most 10%) and a
-  +5% target. `exits.stop_overrides` pins a stop per stock (e.g. `{CRWV: 10, AMD: 6}`). Time stop is 3 trading days. At +1.5% the stop moves to break-even (entry + 0.2%).
+  +5% target. `exits.stop_overrides` pins a stop per stock (e.g. `{CRWV: 10, AMD: 6}`). Time stop is 3
+  trading days. At +1.5% the stop moves to break-even (entry + 0.2%).
   `execution.exit_mode`: `split` (default) rests a limit target and a stop at HTMW; `bot` has the bot
   sell at the target or stop itself, with a backup stop at HTMW 3% below the stop.
 - **Events:** flattens before FOMC, CPI and PCE (`exits.flatten_macro_pattern`), not GDP. Positions up
