@@ -186,3 +186,17 @@ def test_backtest_runs_on_daily_and_hourly_bars(dcfg, cal):
     assert s["commissions"] == s["trades"] * 20
     # every trade is opened and closed the same day
     assert all(t["day"] in days for t in res["trades"])
+
+
+def test_intraday_replay_buys_the_dip_and_is_flat_by_the_close(cfg, market):
+    from htmw_trader.backtest_intraday import run_intraday_backtest
+    day, daily, intra = market
+    cfg["daydip"]["step"] = "5min"
+    daily = {s: df.copy() for s, df in daily.items()}
+    for s, df in intra.items():               # the day's own daily bar, for the SPY return line
+        daily[s].loc[day] = [df["open"].iloc[0], df["high"].max(), df["low"].min(), df["close"].iloc[-1], 1e6]
+    res = run_intraday_backtest(cfg, contest(cfg, "lwhs"), daily, intra, day, day)
+    nv = [t for t in res["trades"] if t["symbol"] == "NVDA"]
+    assert len(nv) == 1 and nv[0]["time"] >= "10:00"            # waited for the higher low, not the open
+    assert set(nv[0]["exits"]) <= {"target", "stop", "close"} and len(nv[0]["exits"]) == 2   # two exit orders
+    assert res["stats"]["days"] == 1

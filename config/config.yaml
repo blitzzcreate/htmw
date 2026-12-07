@@ -45,6 +45,16 @@ daytrade:
     stop_slippage_pct: 0.1
     both_hit: stop            # an hour that touched the target and the stop counts as the stop (cautious)
 
+# "daydip": the swing engine's intraday dip buying (checked every 15 minutes), but everything is sold by the
+# close: nothing overnight. Backtest only for now (python -m htmw_trader --set strategy=daydip backtest ...).
+daydip:
+  interval: 15m               # bars for the backtest replay (Yahoo keeps 15m bars ~60 days, 60m bars ~2 years)
+  step: 15min                 # how often the bot checks
+  exit_style: split           # split: half at a resting target + half at a resting stop; full: all at a resting
+                              # target, the stop checked every step
+  last_entry: "15:15"
+  entry_fill_share_of_buffer: 0.5
+
 universe:
   # tech core + the names from the Day Trading log (incl. non-tech "swaps" for diversification)
   symbols: [SPY, QQQ, IWM, NVDA, MU, AMD, AVGO, QCOM, AMAT, LRCX, INTC,

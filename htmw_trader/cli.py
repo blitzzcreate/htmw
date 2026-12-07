@@ -116,7 +116,10 @@ def cmd_backtest(cfg, a):
     daily = prov.daily(symbols_needed(cfg), start=start - dt.timedelta(days=180), end=end)
     c = contest(cfg, a.contest)
     hourly = None
-    if cfg.get("strategy") == "day" or "strategy=day" in (a.grid or ""):
+    if cfg.get("strategy") == "daydip" or "strategy=daydip" in (a.grid or ""):
+        iv = cfg.get("daydip", {}).get("interval", "15m")
+        hourly = prov.intraday(symbols_needed(cfg), days=59 if iv in ("5m", "15m", "30m") else 729, interval=iv)
+    elif cfg.get("strategy") == "day" or "strategy=day" in (a.grid or ""):
         hourly = _hourly(prov, cfg, start)
     if a.grid:
         return _grid(cfg, c, daily, start, end, a.grid, hourly)
@@ -142,6 +145,9 @@ def _hourly(prov, cfg, start):
 
 def _run_bt(cfg, c, daily, start, end, hourly=None, out=None):
     from .backtest import run_backtest
+    if cfg.get("strategy") == "daydip":
+        from .backtest_intraday import run_intraday_backtest
+        return run_intraday_backtest(cfg, c, daily, hourly or {}, start, end, out)
     if cfg.get("strategy") == "day":
         from .daytrade import run_daytrade_backtest
         return run_daytrade_backtest(cfg, c, daily, start, end, hourly, out)
