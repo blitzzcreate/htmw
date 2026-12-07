@@ -21,3 +21,8 @@ jobs:
             --contest "${{ inputs.contest }}" --out reports/backtest
       - uses: actions/upload-artifact@v4
         with: {name: backtest, path: reports/backtest/}
+      - name: Print results to the log
+        run: |
+          cat reports/backtest/summary.md
+          echo "=== equity.csv ==="; cat reports/backtest/equity.csv; echo "=== end ==="
+          echo "=== trades.csv ==="; cat reports/backtest/trades.csv; echo "=== end ==="
