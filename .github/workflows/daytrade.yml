@@ -1,12 +1,13 @@
 name: daytrade
-# Day trading (config.yaml `strategy: day`). Runs every 20 minutes from 9:00 am to 4:10 pm New York time.
-# A run in 9:20-10:00 stays on and checks every minute (picks, buys at the open, waiting for bounces); a
-# run in 3:40-4:02 does the same until everything is sold at 3:55. Other runs do one check and stop.
-# Runs that arrive while one is going queue behind it; each decides what to do from the clock.
+# Day trading (config.yaml `strategy: day`). GitHub starts scheduled runs late or skips them (about one an hour
+# on 2026-12-07), so a run doesn't just check once: it keeps its own clock for up to 5.5 hours - a check every
+# 20 minutes, every minute in 9:20-10:00 (buys) and 3:40-4:02 (everything sold at 3:55), never past the close.
+# The crons start from 8 am New York time so one is running before the 9:20 window; runs that fire while one
+# is going wait in line and take over when it ends.
 
 on:
   schedule:
-    - cron: "0,20,40 13-20 * * 1-5"
+    - cron: "0,20,40 12-20 * * 1-5"
     - cron: "10 21 * * 1-5"
   workflow_dispatch:
     inputs:
@@ -16,8 +17,8 @@ on:
         options: [dry-run, live]
         default: dry-run
       minutes:
-        description: "keep checking this long (0 = by the clock)"
-        default: "0"
+        description: "keep checking this long, in minutes (0 = one check, or the current watch window)"
+        default: "330"
       set:
         description: "config overrides, space-separated (e.g. daytrade.pick_from=today to start mid-day)"
         default: ""
@@ -73,7 +74,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # scheduled runs are live only when the repo variable LIVE_TRADING is "true"
           MODE: ${{ inputs.mode || (vars.LIVE_TRADING == 'true' && 'live' || 'dry-run') }}
-          MINUTES: ${{ inputs.minutes || '0' }}
+          MINUTES: ${{ inputs.minutes || '330' }}
         run: |
           mkdir -p botstate/reports
           SETS=""; for kv in ${{ inputs.set }}; do SETS="$SETS --set $kv"; done
