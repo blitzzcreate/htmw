@@ -43,7 +43,8 @@ class Engine:
         return self.cfg["execution"].get("night", {})
 
     def order(self, o: Order) -> bool:
-        if self.st.data["orders_placed"] >= self.contest.get("max_trades", 10**9) - 5:
+        # the contest limit counts executed trades (fills), not orders that were later cancelled
+        if self.st.data.get("trades_filled", 0) >= self.contest.get("max_trades", 10**9) - 5:
             self.act(f"SKIPPED {o.side} {o.symbol}: contest trade limit reached")
             return False
         if o.type == "market" and self.session != REGULAR and self.prices.get(o.symbol):
@@ -106,20 +107,30 @@ class Engine:
         return self.render(acct, cands, plans)
 
     def record_fills(self):
-        """Report orders HTMW executed today (target/stop legs, entries, your own trades): what was
-        bought or sold, at what price, and for sales the profit against the buy price."""
+        """Report orders HTMW executed (target/stop legs, entries, your own trades): what was bought or
+        sold, at what price, and for sales the profit against the buy price. Each fill is reported once,
+        including fills after the last run of a day (reported the next run, with their day)."""
         try:
             fills = self.broker.filled_orders()
         except Exception as e:  # noqa: BLE001 - reporting must never stop trading
             log.warning("could not read filled orders: %s", e)
             return
+        first_time = "seen_fills" not in self.st.data
         seen = self.st.data.setdefault("seen_fills", [])
         fee = self.contest.get("commission", 0.0)
-        for f in fills:
-            when = pd.to_datetime(f.when, errors="coerce")
-            if f.key in seen or pd.isna(when) or when.date() != self.now.date():
+        since = self.cal.prev_trading_day(self.today)
+        dated = [(pd.to_datetime(f.when, errors="coerce"), f) for f in fills]
+        for when, f in sorted((x for x in dated if not pd.isna(x[0])), key=lambda x: x[0]):   # oldest first
+            if f.key in seen:
                 continue
-            t = f" at {when:%H:%M}" if when.hour or when.minute else ""
+            if when.date() < since or (first_time and when.date() < self.now.date()):
+                if not self.dry:
+                    seen.append(f.key)                 # older history: don't report, don't count
+                continue
+            if not self.dry:
+                self.st.data["trades_filled"] = self.st.data.get("trades_filled", 0) + 1
+            day = "" if when.date() == self.now.date() else f"{when:%a} "
+            t = f" at {day}{when:%H:%M}" if when.hour or when.minute else (f" on {day.strip()}" if day else "")
             if f.side == "sell":
                 rec = self.record_of(f.symbol)
                 entry = rec.get("entry_price")
@@ -370,7 +381,7 @@ class Engine:
                  "",
                  f"Equity **${acct.equity:,.2f}** · cash ${acct.cash:,.2f} · exposure ${acct.exposure:,.0f} "
                  f"({acct.exposure / acct.equity * 100 if acct.equity else 0:.0f}% of equity, cap "
-                 f"{self.cfg['sizing']['max_total_exposure_pct'] * 100:.0f}%) · orders placed {self.st.data['orders_placed']}"
+                 f"{self.cfg['sizing']['max_total_exposure_pct'] * 100:.0f}%) · trades {self.st.data.get('trades_filled', 0)}"
                  f"/{c.get('max_trades')}", ""]
         if self.st.positions:
             lines += ["**Bot positions**", "", "| Symbol | Status | Shares | Entry | Target | Stop | Time stop |",

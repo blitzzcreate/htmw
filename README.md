@@ -7,7 +7,8 @@ An autonomous short-term buy-the-dip bot for two HowTheMarketWorks (HTMW) contes
 | LWHS Investment Club 2027 | 2026-10-08 → 2027-06-08 | $10 | no / no |
 | Shoda's 5th period AP Econ 2026 | 2026-11-19 → 2027-01-22 | $1 | yes / yes (bot uses neither) |
 
-It runs on GitHub Actions every 20 minutes from 9:00 to 16:05 New York time on weekdays. Prices come from
+It runs on GitHub Actions every 20 minutes from 9:05 am to 4:05 pm New York time on weekdays (the
+4:05 run, after the close, records the day's last fills). Prices come from
 Yahoo Finance (`yfinance`). Orders go into HTMW through the website, using a headless browser
 (Playwright), because HTMW has no API.
 
@@ -129,7 +130,15 @@ python -m htmw_trader trade --mode dry-run       # HTMW, preview only (needs HTM
 python -m htmw_trader backtest --start 2025-01-01 --end 2026-12-04
 python -m htmw_trader --set signal.dip_max_pct_with_market=6 backtest --start 2025-01-01 --end 2026-12-04
 python -m pytest -q
+python scripts/simulate.py                       # 2 weeks of simulated markets through the whole bot
 ```
+
+`scripts/simulate.py` runs the real engine every 20 minutes through two and a half weeks of simulated
+5-minute markets (with a chip selloff, the Fed, CPI, a broad dip, the Christmas early close). A simulated
+HTMW fills orders bar by bar. After every run it checks that each position is covered exactly by its
+exit orders, that the bot is flat during event pauses, that it never oversells or buys past the cap, and
+that every sale appears in the 7 pm email. The prices are random, so use it to find bugs, not to judge
+profit.
 
 The **backtest** workflow (*Actions → backtest*) runs the backtester on Yahoo daily data. It reports
 win rate, average win and loss, profit factor, max drawdown and an equity curve against SPY. It uses

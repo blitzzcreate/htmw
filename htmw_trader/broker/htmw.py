@@ -286,7 +286,7 @@ class HTMWBroker(Broker):
                 st = str(r[status]).strip().lower() if status is not None else ""
                 statuses.add(st)
                 px = _num(r[tp])
-                if not re.fullmatch(r"[A-Z.\-]{1,6}", s) or not px or any(x in st for x in ("open", "cancel", "reject")):
+                if not re.fullmatch(r"[A-Z.\-]{1,6}", s) or not px or any(x in st for x in ("open", "cancel", "reject", "expire")):
                     continue
                 sd = str(r[side]).lower() if side is not None else ""
                 out.append(Fill(s, "sell" if "sell" in sd else "buy", int(abs(_num(r[qty]) or 0)), px,

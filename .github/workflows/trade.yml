@@ -2,9 +2,11 @@ name: trade
 
 on:
   schedule:
-    # Every 20 min, 13:05-20:45 UTC on weekdays. The gate step keeps only 9:00-16:05 New York time,
-    # so this covers both EST and EDT. GitHub may start scheduled runs a few minutes late.
+    # Every 20 min, 13:05-21:05 UTC on weekdays. The gate step keeps only 9:00-16:20 New York time,
+    # so this covers both EST and EDT. The 16:05 run comes after the close and records the day's last
+    # fills for the 7 pm email. GitHub may start scheduled runs a few minutes late.
     - cron: "5,25,45 13-20 * * 1-5"
+    - cron: "5 21 * * 1-5"
   workflow_dispatch:
     inputs:
       mode:

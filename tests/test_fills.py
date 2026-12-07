@@ -52,3 +52,26 @@ def test_sale_reasons():
     assert Engine.sale_reason({"target": 100, "stop": 90}, 100.2) == "target hit"
     assert Engine.sale_reason({"target": 100, "stop": 90}, 89.9) == "stop hit"
     assert Engine.sale_reason({}, 50) == "sold outside the bot"
+
+
+def test_fill_after_the_last_run_is_reported_next_morning(cfg, tmp_path):
+    c = contest(cfg, "lwhs")
+    st = State.load(tmp_path, "lwhs")
+    st.data["history"].append({"symbol": "AMD", "entry_price": 447.26, "target": 471.0, "stop": 426.85})
+    mon = dt.datetime(2026, 12, 14, 15, 45, tzinfo=ET)
+    e = Engine(cfg, c, FillBroker([]), None, st, mon)
+    e.record_fills()                                     # first run: nothing to report yet
+    late = Fill("AMD", "sell", 19, 426.85, "12/14/2026 3:55:10 PM", "9100")
+    e = Engine(cfg, c, FillBroker([late]), None, st, dt.datetime(2026, 12, 15, 9, 5, tzinfo=ET))
+    e.record_fills()
+    assert e.actions == ["sold: 19 AMD @ 426.85 at Mon 15:55 (bought @ 447.26, P&L -397.79, -4.6%) — stop hit"]
+    assert st.data["trades_filled"] == 1
+
+
+def test_first_run_does_not_report_old_history(cfg, tmp_path):
+    c = contest(cfg, "lwhs")
+    st = State.load(tmp_path, "lwhs")
+    old = Fill("SPY", "buy", 33, 770.11, "12/11/2026 10:00:00 AM", "1")
+    e = Engine(cfg, c, FillBroker([old]), None, st, dt.datetime(2026, 12, 14, 9, 45, tzinfo=ET))
+    e.record_fills()
+    assert e.actions == [] and st.data.get("trades_filled", 0) == 0
