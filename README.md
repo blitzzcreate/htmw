@@ -29,6 +29,21 @@ Yahoo Finance (`yfinance`). Orders go into HTMW through the website, using a hea
 4. **Go live.** Under *Settings → Secrets and variables → Actions → Variables*, add `LIVE_TRADING` = `true`.
    To stop trading, set it to `false` or disable the `trade` workflow.
 
+## Daily email summary (7 pm New York time)
+
+The `daily-summary` workflow emails the day's trades for both contests at 7 pm on weekdays: equity and
+the day's change, every order placed or filled, positions with their target and stop, and any errors.
+It sends from a Gmail account (Microsoft blocks automated sign-in for Outlook senders) to any address,
+e.g. your Outlook inbox. Set up:
+
+1. On the Gmail account that will send it, turn on 2-Step Verification, then create an app password
+   at myaccount.google.com/apppasswords (16 letters).
+2. Add three repository secrets: `EMAIL_USERNAME` (that Gmail address), `EMAIL_APP_PASSWORD` (the app
+   password) and `EMAIL_TO` (your Outlook address).
+3. Test it: *Actions → daily-summary → Run workflow*. If it lands in Junk, mark the sender as safe.
+
+Without the secrets, the workflow still writes the summary to its run page but sends nothing.
+
 ## What the bot does each run
 
 1. **Reconcile.** Reads cash, equity, positions and open orders from HTMW. For any position it opened:
