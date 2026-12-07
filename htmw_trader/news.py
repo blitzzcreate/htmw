@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as dt
 
 from .config import parse_hhmm
-from .sessions import ET, Calendar, to_et
+from .sessions import PREMARKET, ET, Calendar, to_et
 
 
 def manual_flag(cfg: dict, symbol: str, day: dt.date) -> str | None:
@@ -48,12 +48,16 @@ def event_windows(cfg: dict, cal: Calendar, today: dt.date, earnings: dict | Non
     buf = dt.timedelta(minutes=ex.get("flatten_buffer_minutes", 10))
     before = dt.timedelta(minutes=ex.get("event_pause_before_minutes", 15))
     after = dt.timedelta(minutes=ex.get("event_resume_after_minutes", 15))
+    xc = cfg.get("execution", {})
+    night_pause = xc.get("htmw_night_fills") and xc.get("night", {}).get("pause_premarket_releases", True)
     out = []
 
     def add_release(name: str, day: dt.date, t: dt.time):
         release = dt.datetime.combine(day, t, tzinfo=ET)
         if cal.is_trading_day(day) and cal.regular_open_dt(day) < release < cal.regular_close_dt(day):
             out.append((name, release - before, release + after))           # intraday: short pause
+        elif night_pause and cal.is_trading_day(day) and cal.session_of(release) == PREMARKET:
+            out.append((name, release - before, release + after))           # night trading: short pause
         elif release <= cal.regular_open_dt(day) or not cal.is_trading_day(day):
             prev = cal.prev_trading_day(day)                                    # before the open
             nxt = day if cal.is_trading_day(day) else cal.next_trading_day(day)

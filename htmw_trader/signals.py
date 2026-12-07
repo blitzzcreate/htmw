@@ -79,6 +79,9 @@ def confirm_entry(cfg: dict, cal: Calendar, bars: pd.DataFrame, last_close_px: f
     et = cfg["entry_timing"]
     now = to_et(now)
     day = now.date()
+    session = cal.session_of(now)
+    if session != REGULAR and cfg["execution"].get("htmw_night_fills"):
+        return _confirm_extended(cfg, cal, bars, now, session)
     reg = bars[(bars["session"] == REGULAR) & (bars["trading_day"] == day) & (bars.index <= now)]
     if reg.empty:
         return WATCH, "waiting for the regular session", None
@@ -102,6 +105,21 @@ def confirm_entry(cfg: dict, cal: Calendar, bars: pd.DataFrame, last_close_px: f
     if j <= len(lows) - 3 and lows[-1] > lows[j] and last_close_bar > highs[j]:
         return READY, f"higher low above {lows[j]:.2f}", float(lows[j])
     return WATCH, "still falling (no higher low / OR-low reclaim yet)", None
+
+
+def _confirm_extended(cfg, cal, bars, now, session) -> tuple[str, str, float | None]:
+    """Overnight / pre-market / after-hours (only when HTMW fills then): no opening range, so the
+    entry needs a higher low inside the current session after enough bars to see one."""
+    need = cfg["execution"].get("night", {}).get("min_session_bars", 6)
+    cur = bars[(bars["session"] == session) & (bars["trading_day"] == cal.trading_day_of(now)) & (bars.index <= now)]
+    if len(cur) < need:
+        return WATCH, f"{session} session: waiting for {need} bars ({len(cur)} so far)", None
+    lows, highs = cur["low"].to_numpy(), cur["high"].to_numpy()
+    j = int(lows.argmin())
+    last = float(cur["close"].iloc[-1])
+    if j <= len(lows) - 3 and lows[-1] > lows[j] and last > highs[j]:
+        return READY, f"{session}: higher low above {lows[j]:.2f}", float(lows[j])
+    return WATCH, f"{session}: still falling (no higher low yet)", None
 
 
 def active_catalyst(cfg: dict, symbol: str, day: dt.date) -> str | None:

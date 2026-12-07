@@ -101,6 +101,16 @@ class Calendar:
             return REGULAR
         return AFTERHOURS
 
+    def next_break(self, ts, horizon_hours: int = 72) -> dt.datetime:
+        """First moment at or after `ts` (5-min steps) when the market is closed."""
+        t = to_et(ts).replace(second=0, microsecond=0)
+        t -= dt.timedelta(minutes=t.minute % 5)
+        for _ in range(horizon_hours * 12):
+            t += dt.timedelta(minutes=5)
+            if self.session_of(t) == CLOSED:
+                return t
+        return t
+
     def last_close_day(self, now) -> dt.date:
         """Date of the most recent completed 4pm regular close as seen at `now`."""
         now = to_et(now)

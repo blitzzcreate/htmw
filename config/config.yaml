@@ -94,6 +94,13 @@ exits:
 
 execution:
   htmw_night_fills: false     # flip to true if HTMW starts filling outside regular hours
+  # used only when htmw_night_fills is true (trading in the overnight, pre-market and after-hours sessions)
+  night:
+    entry_cutoff_minutes_before_break: 30   # no new buys this close to a session break (8pm ET daily, Fri 8pm)
+    limit_offset_pct: 0.5     # outside regular hours, market sells/buys become limits this far through the last price
+    entry_ttl_minutes: 60     # cancel an unfilled entry after this long (night orders can sit unfilled)
+    min_session_bars: 6       # 5-min bars needed in the current session before a higher low can confirm
+    pause_premarket_releases: true  # CPI at 8:30 etc.: pause 8:15-8:45 instead of being flat from the prior close
   exit_split: 0.5             # 50% limit-at-target, 50% stop, both GTC
   # if one leg fills, cancel the other and sell the rest at market
   sync_legs: true

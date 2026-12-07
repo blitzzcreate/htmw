@@ -37,10 +37,18 @@ class Engine:
     def can_trade(self) -> bool:
         return self.session == REGULAR or self.cfg["execution"]["htmw_night_fills"]
 
+    def night(self) -> dict:
+        return self.cfg["execution"].get("night", {})
+
     def order(self, o: Order) -> bool:
         if self.st.data["orders_placed"] >= self.contest.get("max_trades", 10**9) - 5:
             self.act(f"SKIPPED {o.side} {o.symbol}: contest trade limit reached")
             return False
+        if o.type == "market" and self.session != REGULAR and self.prices.get(o.symbol):
+            # thin night markets: never send a market order, use a limit just through the last price
+            off = self.night().get("limit_offset_pct", 0.5) / 100
+            px = self.prices[o.symbol] * (1 - off if o.side == "sell" else 1 + off)
+            o = Order(o.symbol, o.side, o.qty, "limit", round(px, 2), "day")
         ok = self.broker.place_order(o)
         if ok and not self.dry:
             self.st.count_order()
@@ -91,7 +99,7 @@ class Engine:
         cands = scan(self.cfg, c, self.cal, self.provider, self.now, daily, intraday, newsdesk=self.news)
         plans = self.entries(acct, cands) if self.can_trade() else []
         if not self.can_trade():
-            self.act(f"market session is '{self.session}': HTMW fills only in the regular session — monitoring only")
+            self.act(f"market session is '{self.session}': no HTMW fills now — monitoring only")
         return self.render(acct, cands, plans)
 
     def reconcile(self, acct: Account, orders: list[Order]):
@@ -108,6 +116,12 @@ class Engine:
                         self.place_exit_legs(sym, p, shares)
                 elif not any(o.symbol == sym and o.side == "buy" for o in orders):
                     self.act(f"entry for {sym} not filled — dropped")
+                    self.st.positions.pop(sym)
+                elif self.cfg["execution"].get("htmw_night_fills") and self.can_trade() and p.get("opened") and \
+                        self.now - dt.datetime.fromisoformat(p["opened"]) > \
+                        dt.timedelta(minutes=self.night().get("entry_ttl_minutes", 60)):
+                    self.broker.cancel_orders(sym)
+                    self.act(f"entry for {sym} unfilled after {self.night().get('entry_ttl_minutes', 60)}m — cancelled")
                     self.st.positions.pop(sym)
                 continue
             if shares == 0:
@@ -222,16 +236,28 @@ class Engine:
             count[sec] = count.get(sec, 0) + 1
         return dollars, count
 
+    def entry_cutoff(self) -> str | None:
+        """Too late to open a new position? Regular hours only: 15:30. Night trading: shortly before
+        the next session break (8pm ET, Friday 8pm), since a break is when gaps happen."""
+        if not self.cfg["execution"].get("htmw_night_fills"):
+            cutoff = parse_hhmm(self.cfg["entry_timing"]["no_new_entries_after"])
+            return f"no new entries after {cutoff:%H:%M}" if self.now.time() >= cutoff else None
+        mins = self.night().get("entry_cutoff_minutes_before_break", 30)
+        brk = self.cal.next_break(self.now)
+        if brk - self.now < dt.timedelta(minutes=mins):
+            return f"no new entries within {mins}m of the session break at {brk:%a %H:%M}"
+        return None
+
     def entries(self, acct: Account, cands) -> list:
         blocked = news.entries_blocked(self.cfg, self.cal, self.now)
         if not blocked and self.market_view and self.market_view.risk_off and \
                 self.cfg.get("news", {}).get("pause_on_risk_off", True):
             blocked = f"risk-off market news: {self.market_view.summary}"
-        cutoff = parse_hhmm(self.cfg["entry_timing"]["no_new_entries_after"])
+        late = self.entry_cutoff()
         if blocked:
             self.act(f"no new entries: {blocked}")
-        elif self.now.time() >= cutoff:
-            self.act(f"no new entries after {cutoff:%H:%M}")
+        elif late:
+            self.act(late)
         if self.contest.get("end") and self.today >= self.contest["end"]:
             blocked = "contest ends today"
         plans = []
@@ -257,7 +283,7 @@ class Engine:
                 self.act(f"{c.symbol} ready but not sized: {why}")
                 continue
             plans.append(plan)
-            if blocked or self.now.time() >= cutoff:
+            if blocked or late:
                 continue
             if c.symbol in acct.positions or c.symbol in self.st.positions:
                 self.act(f"{c.symbol}: already held — never add to a position")
