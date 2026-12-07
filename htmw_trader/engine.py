@@ -8,7 +8,7 @@ import pandas as pd
 
 from . import news
 from .broker.base import Account, Broker, Order
-from .config import parse_hhmm
+from .config import parse_hhmm, scale_in_enabled
 from .report import market_news, movers_table, plan_text, scanner_table
 from .scanner import load_market, make_plan, scan
 from .sessions import REGULAR, Calendar, to_et
@@ -264,7 +264,7 @@ class Engine:
     def scale_in(self, acct: Account, orders: list[Order]):
         """Add the second half of a position, only while it is not losing and within the add window."""
         si = self.cfg["sizing"].get("scale_in", {})
-        if not si.get("enabled"):
+        if not scale_in_enabled(self.cfg, self.contest):
             return
         for sym, p in self.st.positions.items():
             if p["status"] != "open" or not p.get("add_shares") or p.get("adding") or not p.get("legs_placed"):

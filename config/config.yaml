@@ -179,6 +179,7 @@ contests:
     position_limit_pct: 25
     min_price: 3.0
     max_trades: 2500
+    scale_in: false             # $10 commissions: buy the whole position at once (saves a commission per trade)
   - key: apecon
     name: "Shoda's 5th period AP Econ 2026"
     enabled: true

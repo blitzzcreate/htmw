@@ -82,7 +82,15 @@ def test_risk_off_blocks_entries(cfg, market, tmp_path):
     assert "risk-off" in out and not st.positions
 
 
+def test_lwhs_buys_the_whole_position_at_once(cfg, market, tmp_path):
+    assert contest(cfg, "lwhs")["scale_in"] is False                              # $10 commissions
+    out, st, b = _run(cfg, market, tmp_path, 0, FakeDesk())
+    p = st.positions["NVDA"]
+    assert p["shares"] == p["planned_shares"] and p["add_shares"] == 0
+
+
 def test_scale_in_second_half_only_when_not_losing(cfg, market, tmp_path):
+    contest(cfg, "lwhs")["scale_in"] = True        # two-half buying (AP Econ's setting) on this test account
     out, st, b = _run(cfg, market, tmp_path, 0, FakeDesk())
     p = st.positions["NVDA"]
     assert p["shares"] < p["planned_shares"] and p["add_shares"] > 0          # first half only

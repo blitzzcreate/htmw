@@ -107,6 +107,8 @@ leave manual holdings alone.
 - **Two-half entries** (from the log: "buy in two halves", "70 now and 70 later"): buys half first.
   It adds the second half within 2 hours, only if the position isn't losing, then re-places both exit
   orders for the full position.
+  On in AP Econ ($1 commissions), off in LWHS (`scale_in: false` under the contest): at $10 a trade
+  the extra buy costs more than it helps, so LWHS buys the whole position at once.
 - **Preferences** (from the log): ETFs like QQQ rank first ("the cleanest dip"). Seasonal catalysts
   in `config/events.yaml` (e.g. Cyber Monday for AMZN) boost a dip's score. The universe includes the
   log's non-tech names (MPC, VLO, SFM, HRL, ONON, AEO, RKLB) for diversification.
