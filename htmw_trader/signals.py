@@ -168,7 +168,9 @@ def evaluate(cfg: dict, contest: dict, cal: Calendar, symbol: str, now, daily: d
     if c.session_volume < f["min_volume"]:
         c.reason = f"{c.session} volume {c.session_volume:,.0f} < {f['min_volume']:,}"
         return c
-    q = provider.quote(symbol) if provider else {}
+    q = provider.quote(symbol) if provider and f.get("max_spread_pct") is not None else {}
+    if q.get("bid") and q.get("ask") and abs((q["bid"] + q["ask"]) / 2 / float(last["close"]) - 1) > 0.01:
+        q = {}                  # Yahoo's bid/ask is stale (more than 1% away from the last trade): ignore it
     if q.get("bid") and q.get("ask"):
         mid = (q["bid"] + q["ask"]) / 2
         c.spread_pct = round((q["ask"] - q["bid"]) / mid * 100, 3)

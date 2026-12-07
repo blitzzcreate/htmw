@@ -93,3 +93,20 @@ def test_own_earnings_flatten(cfg, cal):
     assert fr(cfg, cal, at(dt.date(2026, 12, 14), 15, 30), amc) is None
     bmo = {"date": dt.date(2026, 12, 15), "time": dt.time(7, 0)}
     assert fr(cfg, cal, at(dt.date(2026, 12, 14), 15, 30), bmo)
+
+
+def test_bad_daytime_quote_does_not_block_a_dip(cfg, cal, market):
+    """2026-12-07: Yahoo showed NVDA 4% wide during the day and the bot skipped the dip."""
+    from htmw_trader.signals import evaluate
+
+    from .test_engine import FakeProvider
+    day, daily, intra = market
+
+    class WideQuote(FakeProvider):
+        def quote(self, s):
+            px = float(intra[s]["close"].iloc[-1])
+            return {"bid": px * 0.98, "ask": px * 1.02}
+
+    c = evaluate(cfg, contest(cfg, "lwhs"), cal, "NVDA", at(day, 10, 27), daily, intra, earnings=[],
+                 provider=WideQuote(daily, intra))
+    assert c.status == "ready", c.reason

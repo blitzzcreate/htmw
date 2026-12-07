@@ -30,7 +30,9 @@ signal:
                                   # is market-driven) dips down to this are allowed
   # per-session liquidity filters. Extended sessions are stricter.
   session_filters:
-    regular:    {min_volume: 100000, max_spread_pct: 0.15, require_quote: false}
+    # regular hours: no spread check. Yahoo's daytime bid/ask is often stale (it showed NVDA 4% wide on 2026-12-07)
+    # and every stock in the universe trades a penny or two wide then; the volume check stays
+    regular:    {min_volume: 100000, max_spread_pct: null, require_quote: false}
     afterhours: {min_volume: 150000, max_spread_pct: 0.10, require_quote: true}
     premarket:  {min_volume: 200000, max_spread_pct: 0.10, require_quote: true}
     overnight:  {min_volume: 250000, max_spread_pct: 0.08, require_quote: true}
