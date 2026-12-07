@@ -236,8 +236,9 @@ class Engine:
         for sym, h in acct.positions.items():
             if sym in self.st.positions or h.shares <= 0:
                 continue
-            px = self.prices.get(sym) or (h.market_value / h.shares if h.market_value else h.avg_cost)
+            px = self.prices.get(sym)          # live (yfinance); HTMW's own prices run ~15 minutes behind
             if not px:
+                self.act(f"not taking over {sym} yet: no live price")
                 continue
             ex = exit_levels(self.cfg, px, atr_pct(getattr(self, "daily", {}).get(sym),
                                                     self.cfg["exits"]["atr_days"]), sym)
@@ -278,12 +279,9 @@ class Engine:
                 self.sell_all(sym, acct.positions[sym].shares, reason)
 
     def price_of(self, sym: str, acct: Account) -> float | None:
-        """Latest price: the data feed, or HTMW's own positions page if the feed has nothing."""
-        px = self.prices.get(sym)
-        h = acct.positions.get(sym)
-        if not px and h and h.shares and h.market_value:
-            px = h.market_value / h.shares
-        return px
+        """Latest price from the live data feed (yfinance). HTMW's own prices run ~15 minutes behind,
+        so they are never used for decisions."""
+        return self.prices.get(sym)
 
     def gain_pct(self, sym: str, p: dict, acct: Account) -> float | None:
         px, entry = self.price_of(sym, acct), p.get("entry_price")
@@ -366,7 +364,7 @@ class Engine:
     def sector_exposure(self, acct: Account) -> tuple[dict, dict]:
         sec_of = self.cfg["universe"]["sector_of"]
         dollars, count = {}, {}
-        held = {s: (p.market_value or p.shares * p.avg_cost) for s, p in acct.positions.items()}
+        held = {s: p.shares * (self.prices.get(s) or p.avg_cost) for s, p in acct.positions.items()}
         for s, p in self.st.positions.items():
             if p["status"] == "pending":
                 held[s] = held.get(s, 0) + p["shares"] * p["limit_price"]
