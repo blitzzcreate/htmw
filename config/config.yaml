@@ -43,6 +43,7 @@ daytrade:
   backtest:
     entry_slippage_pct: 0.05
     stop_slippage_pct: 0.1
+    both_hit: stop            # an hour that touched the target and the stop counts as the stop (cautious)
 
 universe:
   # tech core + the names from the Day Trading log (incl. non-tech "swaps" for diversification)

@@ -498,7 +498,11 @@ def run_daytrade_backtest(cfg: dict, contest: dict, daily: dict, start: dt.date,
             bars = by_day.get(p.symbol, {}).get(day)
             rows = [r for _, r in bars.iterrows()] if bars is not None and len(bars) else [row]
             px, why = None, "close"
+            both = bt.get("both_hit", "stop")     # a bar touching target and stop: which came first
             for b in rows:
+                if both == "target" and float(b["low"]) <= stp and float(b["high"]) >= tgt:
+                    px, why = tgt, "target"
+                    break
                 if float(b["low"]) <= stp:
                     px, why = min(float(b["open"]), stp) * (1 - slip_out), "stop"
                     break
