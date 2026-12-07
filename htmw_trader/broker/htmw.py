@@ -193,10 +193,15 @@ class HTMWBroker(Broker):
 
     # --- reads -------------------------------------------------------------------------
     def _tables(self) -> list[pd.DataFrame]:
-        try:
-            return pd.read_html(StringIO(self.page.content()))
-        except ValueError:
-            return []
+        html = self.page.content()
+        for flavor in ("lxml", "bs4"):
+            try:
+                return pd.read_html(StringIO(html), flavor=flavor)
+            except ValueError:          # no <table> on the page
+                return []
+            except ImportError:
+                continue
+        return []
 
     def account(self) -> Account:
         self._goto("balances")

@@ -7,3 +7,5 @@ matplotlib>=3.7
 lxml>=4.9
 playwright>=1.45
 pytest>=7.0
+beautifulsoup4>=4.12
+html5lib>=1.1
