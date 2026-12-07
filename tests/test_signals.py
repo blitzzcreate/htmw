@@ -32,7 +32,7 @@ def test_plan_sizes_and_exits(cfg, cal, market):
     assert 5000 <= cost <= 10000
     assert plan.target > plan.limit_price > plan.stop
     assert plan.target_shares + plan.stop_shares == plan.shares
-    assert plan.time_stop == dt.date(2026, 12, 22)
+    assert plan.time_stop == dt.date(2026, 12, 18)          # 3 trading days
 
 
 def test_own_earnings_skip_and_small_miss(cfg, cal, market):

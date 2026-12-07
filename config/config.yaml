@@ -3,7 +3,7 @@
 universe:
   # tech core + the names from the Day Trading log (incl. non-tech "swaps" for diversification)
   symbols: [SPY, QQQ, IWM, NVDA, MU, AMD, AVGO, QCOM, AMAT, LRCX, INTC,
-            GOOGL, META, NFLX, AMZN, TSLA, UBER, SHOP, AAPL, MSFT, ANET,
+            GOOGL, META, AMZN, TSLA, UBER, SHOP, AAPL, MSFT, ANET,
             CRWD, NOW, ADBE, CRM, ORCL, PLTR, PANW, SNOW, CRWV, HOOD, COIN, JPM,
             MPC, VLO, SFM, HRL, ONON, AEO, RKLB]
   etfs: [SPY, QQQ, IWM]       # "the cleanest dip": preferred in ranking
@@ -11,7 +11,7 @@ universe:
   sectors:
     SMH: [NVDA, MU, AMD, AVGO, QCOM, AMAT, LRCX, INTC]
     IGV: [CRWD, NOW, ADBE, CRM, ORCL, PLTR, PANW, SNOW]
-    XLC: [GOOGL, META, NFLX]
+    XLC: [GOOGL, META]          # NFLX dropped: lost money in both 2025 and 2026 backtests
     XLY: [AMZN, TSLA, UBER, SHOP, ONON, AEO]
     XLK: [AAPL, MSFT, ANET, CRWV]
     XLF: [HOOD, COIN, JPM]
@@ -78,9 +78,9 @@ exits:
   atr_stop_mult: 1.5          # wider stop on volatile names: max(stop_pct, 1.5 x ATR%)
   max_stop_pct: 10.0          # log used up to 10% on CRWV
   stop_overrides: {}          # per-symbol stop %, e.g. {CRWV: 10, AMD: 6}
-  hold_days: 5                # time stop, trading days
+  hold_days: 3                # time stop, trading days (backtests 2025 and 2026: 3 beat 5 and 8 for both contests)
   # once a position is up this much, its stop moves to break-even (+ breakeven_lock_pct): a winner can't become a loser
-  breakeven_trigger_pct: 2.0
+  breakeven_trigger_pct: 1.5     # best of 1.5/2/3/off in 2025 and 2026 backtests
   breakeven_lock_pct: 0.2
   # scheduled events (Fed, CPI, GDP, holidays, own earnings): be flat by the deadline, pause, then resume
   #   release during market hours (Fed 14:00): deadline = release - event_pause_before_minutes,
@@ -191,9 +191,10 @@ contests:
     min_price: 3.0
     max_trades: 2500
     scale_in: false             # $10 commissions: buy the whole position at once (saves a commission per trade)
-    overrides:                  # $10 commissions: fewer, bigger trades and one sale per trade
+    overrides:                  # $10 commissions: fewer, bigger trades (less commission per dollar traded)
       sizing: {pct_equity: 0.12, min_usd: 10000, max_usd: 20000}
-      execution: {exit_mode: bot}
+      # exit_mode bot (bot-watched exits + backup stop) lost 10-13 points/yr in backtests at 0.5% stop
+      # slippage and only breaks even below ~0.2%, so LWHS keeps the two resting exit orders
   - key: apecon
     name: "Shoda's 5th period AP Econ 2026"
     enabled: true

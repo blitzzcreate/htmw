@@ -55,9 +55,9 @@ def engine(cfg, key, broker, st, now, price):
 def test_lwhs_overrides_apply():
     cfg = load_config()
     lw = for_contest(cfg, contest(cfg, "lwhs"))
-    assert lw["execution"]["exit_mode"] == "bot" and lw["sizing"]["min_usd"] == 10_000
-    assert for_contest(cfg, contest(cfg, "apecon"))["execution"]["exit_mode"] == "split"
-    assert cfg["execution"]["exit_mode"] == "split"                       # base config untouched
+    assert lw["sizing"]["min_usd"] == 10_000 and lw["execution"]["exit_mode"] == "split"
+    assert for_contest(cfg, contest(cfg, "apecon"))["sizing"]["min_usd"] == 5_000
+    assert cfg["sizing"]["min_usd"] == 5_000                              # base config untouched
     shares, _ = position_size(lw, contest(cfg, "lwhs"), 100_000, 100_000, 0, 100, 4, 3)
     assert shares * 100 >= 10_000
 
