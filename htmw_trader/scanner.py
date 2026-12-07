@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 
-from .config import reference_symbols
+from .config import reference_symbols, scale_in_enabled
 from .sessions import Calendar, to_et
 from .signals import READY, SKIP, WATCH, Candidate, evaluate
 from .sizing import Exits, exit_levels, position_size
@@ -63,7 +63,8 @@ def make_plan(cfg, contest, cal: Calendar, c: Candidate, now, equity: float, cas
     if shares == 0:
         return None, why
     si = cfg["sizing"].get("scale_in", {})
-    first = max(1, round(shares * si.get("first_fraction", 0.5))) if si.get("enabled") and shares > 1 else shares
+    first = max(1, round(shares * si.get("first_fraction", 0.5))) if scale_in_enabled(cfg, contest) and shares > 1 \
+        else shares
     split = cfg["execution"]["exit_split"]
     t_sh = max(1, round(shares * split)) if shares > 1 else 0
     today = cal.trading_day_of(now)

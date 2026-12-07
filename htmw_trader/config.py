@@ -49,6 +49,11 @@ def contest(cfg: dict, key: str) -> dict:
     raise KeyError(f"unknown contest {key!r}")
 
 
+def scale_in_enabled(cfg: dict, contest: dict) -> bool:
+    """Two-half buying: on unless the contest turns it off (e.g. where commissions are high)."""
+    return bool(contest.get("scale_in", cfg["sizing"].get("scale_in", {}).get("enabled")))
+
+
 def reference_symbols(cfg: dict) -> list[str]:
     u = cfg["universe"]
     refs = set(u.get("sectors", {}).keys()) | {u["market_symbol"]}
