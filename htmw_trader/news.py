@@ -52,11 +52,11 @@ def event_windows(cfg: dict, cal: Calendar, today: dt.date, earnings: dict | Non
     night_pause = xc.get("htmw_night_fills") and xc.get("night", {}).get("pause_premarket_releases", True)
     out = []
 
-    def add_release(name: str, day: dt.date, t: dt.time):
+    def add_release(name: str, day: dt.date, t: dt.time, short_pause_ok: bool = False):
         release = dt.datetime.combine(day, t, tzinfo=ET)
         if cal.is_trading_day(day) and cal.regular_open_dt(day) < release < cal.regular_close_dt(day):
             out.append((name, release - before, release + after))           # intraday: short pause
-        elif night_pause and cal.is_trading_day(day) and cal.session_of(release) == PREMARKET:
+        elif night_pause and short_pause_ok and cal.is_trading_day(day) and cal.session_of(release) == PREMARKET:
             out.append((name, release - before, release + after))           # night trading: short pause
         elif release <= cal.regular_open_dt(day) or not cal.is_trading_day(day):
             prev = cal.prev_trading_day(day)                                    # before the open
@@ -68,7 +68,7 @@ def event_windows(cfg: dict, cal: Calendar, today: dt.date, earnings: dict | Non
     if ex.get("flatten_before_macro", True):
         for e in cfg["events"]["macro"]:
             if e["date"] >= today - dt.timedelta(days=1):
-                add_release(e["name"], e["date"], parse_hhmm(e.get("time", "08:30")))
+                add_release(e["name"], e["date"], parse_hhmm(e.get("time", "08:30")), short_pause_ok=True)
     if ex.get("flatten_before_holidays", True):
         for d in cfg["events"]["holidays"]:
             if d >= today:

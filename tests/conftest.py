@@ -10,7 +10,9 @@ from htmw_trader.sessions import ET, Calendar
 
 @pytest.fixture
 def cfg():
-    return load_config()
+    c = load_config()
+    c["execution"]["htmw_night_fills"] = False   # tests use regular hours unless they turn night trading on
+    return c
 
 
 @pytest.fixture

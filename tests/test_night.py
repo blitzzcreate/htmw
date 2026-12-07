@@ -8,7 +8,7 @@ import pytest
 
 from htmw_trader import news
 from htmw_trader.broker.base import Account, Broker, Order
-from htmw_trader.config import contest
+from htmw_trader.config import contest, load_config
 from htmw_trader.engine import Engine
 from htmw_trader.sessions import ET, tag_sessions
 from htmw_trader.signals import READY, WATCH, confirm_entry
@@ -39,8 +39,8 @@ def at(y, m, d, h, mi=0):
     return dt.datetime(y, m, d, h, mi, tzinfo=ET)
 
 
-def test_gate_reads_the_config_flag(cfg):
-    assert gate.night_enabled() is cfg["execution"]["htmw_night_fills"]
+def test_gate_reads_the_config_flag():
+    assert gate.night_enabled() is load_config()["execution"]["htmw_night_fills"]
 
 
 def test_gate_windows():
@@ -66,6 +66,10 @@ def test_cpi_pauses_briefly_when_trading_at_night(day_cfg, night_cfg, cal):
     on = [w for w in news.event_windows(night_cfg, cal, day) if w[0].startswith("CPI")][0]
     assert off[1] == at(2026, 12, 9, 15, 50) and off[2] == at(2026, 12, 10, 9, 30)
     assert on[1] == at(2026, 12, 10, 8, 15) and on[2] == at(2026, 12, 10, 8, 45)
+    # a company's own pre-market earnings still means flat from the prior close
+    earn = {"date": dt.date(2026, 12, 16), "time": None}
+    w = [w for w in news.event_windows(night_cfg, cal, day, earn) if w[0] == "own earnings"][0]
+    assert w[1] == at(2026, 12, 15, 15, 50)
 
 
 def test_overnight_entry_needs_a_higher_low(day_cfg, night_cfg, cal):
