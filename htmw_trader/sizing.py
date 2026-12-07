@@ -59,7 +59,8 @@ def position_size(cfg: dict, contest: dict, equity: float, cash: float, exposure
     shares = math.floor(dollars / price)
     if shares <= 0:
         return 0, "price too high for size"
-    round_trip = commission * (3 if cfg["execution"]["exit_split"] not in (0, 1) else 2)
+    split = cfg["execution"].get("exit_mode", "split") == "split" and cfg["execution"]["exit_split"] not in (0, 1)
+    round_trip = commission * (3 if split else 2)
     if shares * price * target_pct / 100 < sz["min_reward_to_commission"] * round_trip:
         return 0, "target profit too small vs commissions"
     return shares, ""
