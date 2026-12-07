@@ -141,6 +141,10 @@ def cmd_diagnose(cfg, a):
             rep["parse_error"] = str(e)
     Path(a.debug_dir).mkdir(parents=True, exist_ok=True)
     (Path(a.debug_dir) / "diagnose.json").write_text(json.dumps(rep, indent=2, default=str))
+    for h in rep.get("menu_links", []):
+        print(f"  menu link: {h}")
+    for b_ in rep.get("trade_buttons", []):
+        print(f"  trade button: {b_}")
     # also print a compact version to the log (form fields and table headers; no values typed into fields)
     for key in ("balances", "positions", "orders", "trade"):
         r = rep.get(key) or {}

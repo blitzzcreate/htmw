@@ -336,4 +336,31 @@ class HTMWBroker(Broker):
                 .filter(x => /order|trade|preview|place|confirm|cancel|account|portfolio|history/i.test(x.join(' ')))""")
             report[key] = {"url": self.page.url, "controls": controls, "links": links,
                            "tables": [list(map(str, t.columns)) for t in self._tables()]}
+        # all menu links (hidden ones too), to find pages such as open orders / order history
+        try:
+            self._goto("positions")
+            report["menu_links"] = sorted({h for h in self.page.evaluate(
+                "() => [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href'))")
+                if h and re.search(r"accounting|order|history|trading", h, re.I)})
+        except Exception as e:  # noqa: BLE001
+            report["menu_links"] = [f"error: {e}"]
+        # fill (never submit) a sample order to reveal the buttons the trade form shows
+        try:
+            t = self.sel["trade"]
+            self._goto("trade")
+            self._select(t["action"], t["options"]["buy"])
+            self._loc(t["symbol"]).fill("AAPL")
+            self.page.keyboard.press("Tab")
+            self._settle()
+            self._loc(t["quantity"]).fill("1")
+            self._select(t["order_type"], t["options"]["limit"])
+            self._loc(t["price"]).fill("1.00")
+            report["trade_buttons"] = self.page.evaluate("""() => [...document.querySelectorAll(
+                  'button, input[type=submit], input[type=button], a.btn, a[class*=btn], a[onclick], [role=button]')]
+                .map(e => [e.tagName, e.id, (e.className || '').toString().slice(0, 40),
+                           (e.innerText || e.value || '').trim().slice(0, 40), e.offsetParent !== null])
+                .filter(x => x[3])""")
+            self.snapshot("diag-trade-filled")
+        except Exception as e:  # noqa: BLE001
+            report["trade_buttons"] = [f"error: {e}"]
         return report
