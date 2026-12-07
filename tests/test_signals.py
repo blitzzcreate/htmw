@@ -64,11 +64,32 @@ def test_sizing_caps(cfg):
     assert position_size(cfg, c, 300_000, 300_000, 0, 100, 4)[0] == 100       # $10K max
 
 
-def test_event_flatten(cfg, cal):
-    # FOMC 2026-12-09 -> flatten on 12-08 after 15:30, entries blocked 12-08 and 12-09
-    assert flatten_reason(cfg, cal, at(dt.date(2026, 12, 8), 15, 35)) is not None
-    assert flatten_reason(cfg, cal, at(dt.date(2026, 12, 8), 11, 0)) is None
-    assert entries_blocked(cfg, cal, at(dt.date(2026, 12, 8), 10, 0))
-    assert flatten_reason(cfg, cal, at(dt.date(2026, 12, 15), 15, 45)) is None
-    # Christmas: flatten on the early close day 12-24 before 12:30
-    assert flatten_reason(cfg, cal, at(dt.date(2026, 12, 24), 12, 35))
+def test_event_pauses_this_week(cfg, cal):
+    D = dt.date
+    # Tuesday: normal trading
+    assert entries_blocked(cfg, cal, at(D(2026, 12, 8), 10, 0)) is None
+    assert flatten_reason(cfg, cal, at(D(2026, 12, 8), 15, 45)) is None
+    # Wednesday, Fed at 14:00: trade in the morning, flat by 13:45, pause, resume 14:15
+    assert entries_blocked(cfg, cal, at(D(2026, 12, 9), 10, 0)) is None
+    assert entries_blocked(cfg, cal, at(D(2026, 12, 9), 12, 50))          # < 60 min before the flatten
+    assert flatten_reason(cfg, cal, at(D(2026, 12, 9), 13, 15)) is None
+    assert "FOMC" in flatten_reason(cfg, cal, at(D(2026, 12, 9), 13, 25))
+    assert entries_blocked(cfg, cal, at(D(2026, 12, 9), 14, 5))
+    assert entries_blocked(cfg, cal, at(D(2026, 12, 9), 14, 20)) is None  # resumed after the decision
+    # CPI Thursday 08:30 (before the open): flat by Wednesday 15:50, then trade normally Thursday
+    assert entries_blocked(cfg, cal, at(D(2026, 12, 9), 15, 0))
+    assert "CPI" in flatten_reason(cfg, cal, at(D(2026, 12, 9), 15, 30))
+    assert entries_blocked(cfg, cal, at(D(2026, 12, 10), 9, 45)) is None
+    assert flatten_reason(cfg, cal, at(D(2026, 12, 10), 9, 45)) is None
+    # Christmas Eve early close (13:00): flat by 12:50
+    assert flatten_reason(cfg, cal, at(D(2026, 12, 24), 12, 30))
+    assert flatten_reason(cfg, cal, at(D(2026, 12, 24), 11, 0)) is None
+
+
+def test_own_earnings_flatten(cfg, cal):
+    from htmw_trader.news import flatten_reason as fr
+    amc = {"date": dt.date(2026, 12, 15), "time": dt.time(16, 5)}
+    assert fr(cfg, cal, at(dt.date(2026, 12, 15), 15, 30), amc)
+    assert fr(cfg, cal, at(dt.date(2026, 12, 14), 15, 30), amc) is None
+    bmo = {"date": dt.date(2026, 12, 15), "time": dt.time(7, 0)}
+    assert fr(cfg, cal, at(dt.date(2026, 12, 14), 15, 30), bmo)

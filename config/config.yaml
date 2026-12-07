@@ -25,7 +25,9 @@ universe:
 
 signal:
   dip_min_pct: 3.0            # drop vs the last 4pm close that counts as a dip
-  dip_max_pct: 6.0            # deeper drops are skipped (likely news-driven)
+  dip_max_pct: 6.0            # deeper stock-specific drops are skipped (likely news-driven)
+  dip_max_pct_with_market: 10.0   # ...but when the sector/market is falling too (or the news says the drop
+                                  # is market-driven) dips down to this are allowed
   # per-session liquidity filters. Extended sessions are stricter.
   session_filters:
     regular:    {min_volume: 100000, max_spread_pct: 0.15, require_quote: false}
@@ -77,7 +79,15 @@ exits:
   max_stop_pct: 10.0          # log used up to 10% on CRWV
   stop_overrides: {}          # per-symbol stop %, e.g. {CRWV: 10, AMD: 6}
   hold_days: 5                # time stop, trading days
-  flatten_time: "15:30"       # flatten before events at/after this time on the prior trading day
+  # scheduled events (Fed, CPI, GDP, holidays, own earnings): be flat by the deadline, pause, then resume
+  #   release during market hours (Fed 14:00): deadline = release - event_pause_before_minutes,
+  #                                            resume  = release + event_resume_after_minutes
+  #   release before the open (CPI 08:30):     deadline = previous close - flatten_buffer_minutes, resume at the open
+  event_pause_before_minutes: 15
+  event_resume_after_minutes: 15
+  flatten_buffer_minutes: 10
+  flatten_lead_minutes: 25    # the bot runs every ~20 min, so start flattening this long before the deadline
+  min_minutes_before_flatten: 60  # no new entry if a forced flatten is less than this far away
   flatten_before_macro: true
   flatten_before_holidays: true
   flatten_before_earnings: true
@@ -87,6 +97,9 @@ execution:
   exit_split: 0.5             # 50% limit-at-target, 50% stop, both GTC
   # if one leg fills, cancel the other and sell the rest at market
   sync_legs: true
+  # take over positions the bot did not open (e.g. bought by hand): give them target/stop orders and
+  # manage them like the bot's own trades (time stop counts from the takeover day)
+  adopt_existing: true
 
 news:
   enabled: true

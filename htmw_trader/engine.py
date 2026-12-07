@@ -72,12 +72,16 @@ class Engine:
         acct = self.broker.account()
         orders = self.broker.open_orders()
         daily, intraday = load_market(self.cfg, self.provider,
-                                      list(self.cfg["universe"]["symbols"]) + list(self.st.positions))
+                                      list(self.cfg["universe"]["symbols"]) + list(self.st.positions)
+                                      + list(acct.positions))
+        self.daily = daily
         self.prices = {s: float(df[df.index <= self.now]["close"].iloc[-1])
                        for s, df in intraday.items() if len(df[df.index <= self.now])}
         if self.news is not None and self.news.enabled:
             self.market_view = self.news.market()
         self.reconcile(acct, orders)
+        if self.can_trade() and self.cfg["execution"].get("adopt_existing"):
+            self.adopt(acct, orders)
         if self.can_trade():
             self.forced_exits(acct)
             self.scale_in(acct, orders)
@@ -128,13 +132,39 @@ class Engine:
             elif shares < p.get("leg_shares", shares) and self.cfg["execution"]["sync_legs"]:
                 self.sell_all(sym, shares, "one exit leg filled — closing the rest")
 
+    def adopt(self, acct: Account, orders: list[Order]):
+        """Take over positions the bot didn't open: cancel any old sell orders on them and give them
+        the strategy's 50/50 target/stop orders, sized from the current price."""
+        from .sizing import atr_pct, exit_levels
+        for sym, h in acct.positions.items():
+            if sym in self.st.positions or h.shares <= 0:
+                continue
+            px = self.prices.get(sym) or (h.market_value / h.shares if h.market_value else h.avg_cost)
+            if not px:
+                continue
+            ex = exit_levels(self.cfg, px, atr_pct(getattr(self, "daily", {}).get(sym),
+                                                    self.cfg["exits"]["atr_days"]), sym)
+            p = {"symbol": sym, "status": "open", "shares": h.shares, "planned_shares": h.shares,
+                 "add_shares": 0, "limit_price": px, "entry_price": h.avg_cost or px, "ref_price": px,
+                 "target": ex.target, "stop": ex.stop, "entry_day": str(self.today), "opened": self.now.isoformat(),
+                 "time_stop": str(self.cal.add_trading_days(self.today, self.cfg["exits"]["hold_days"])),
+                 "adopted": True, "notes": "taken over from an existing position"}
+            pnl = (px / h.avg_cost - 1) * 100 if h.avg_cost else 0.0
+            self.act(f"taking over {sym}: {h.shares} sh, cost {h.avg_cost:.2f}, now {px:.2f} ({pnl:+.1f}%) "
+                     f"-> target {ex.target:.2f} / stop {ex.stop:.2f}, time stop {p['time_stop']}")
+            if any(o.symbol == sym for o in orders):
+                self.broker.cancel_orders(sym)
+            self.place_exit_legs(sym, p, h.shares)
+            if not self.dry:
+                self.st.positions[sym] = p
+
     def forced_exits(self, acct: Account):
         hold = self.cfg["exits"]["hold_days"]
         for sym, p in list(self.st.positions.items()):
             if p["status"] != "open" or sym not in acct.positions:
                 continue
             days = self.cal.trading_days_between(dt.date.fromisoformat(p["entry_day"]), self.today)
-            earn = news.next_earnings(self.provider.earnings(sym), self.today) \
+            earn = news.next_earnings_event(self.provider.earnings(sym), self.today) \
                 if self.cfg["exits"]["flatten_before_earnings"] else None
             reason = (f"time stop ({days} trading days)" if days >= hold else
                       news.flatten_reason(self.cfg, self.cal, self.now, earn))

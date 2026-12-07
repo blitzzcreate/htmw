@@ -116,10 +116,13 @@ def run_backtest(cfg: dict, contest: dict, daily: dict[str, pd.DataFrame], start
                     continue
                 entry = low * (1 + bt["confirm_bounce_pct"] / 100)
                 dip = (entry / pc - 1) * 100
-                if entry > high or not (-sig["dip_max_pct"] <= dip <= -sig["dip_min_pct"]):
+                max_wm = sig.get("dip_max_pct_with_market", sig["dip_max_pct"])
+                if entry > high or not (-max_wm <= dip <= -sig["dip_min_pct"]):
                     continue
                 refs = [day_ret(x, d) for x in (u["sector_of"].get(sym), u["market_symbol"]) if x]
                 with_mkt = any(r is not None and r <= dip * sig["with_market_ratio"] for r in refs)
+                if dip < -sig["dip_max_pct"] and not with_mkt:
+                    continue
                 if not with_mkt and dip <= -sig["idiosyncratic_skip_dip_pct"]:
                     continue
                 cands.append((with_mkt, -dip, sym, entry, hist))

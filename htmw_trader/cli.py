@@ -165,10 +165,24 @@ def cmd_diagnose(cfg, a):
     return 0
 
 
+def apply_override(cfg: dict, kv: str):
+    import yaml
+    key, _, val = kv.partition("=")
+    node = cfg
+    *path, last = key.strip().split(".")
+    for k in path:
+        node = node[k]
+    if last not in node:
+        raise SystemExit(f"unknown config key {key!r}")
+    node[last] = yaml.safe_load(val)
+
+
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     p = argparse.ArgumentParser(prog="htmw_trader")
     p.add_argument("--config", default=None)
+    p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                   help="override a config value, e.g. --set signal.dip_max_pct_with_market=8")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("scan", help="rank dip candidates and print trade plans")
@@ -202,6 +216,8 @@ def main(argv=None) -> int:
 
     a = p.parse_args(argv)
     cfg = load_config(a.config)
+    for kv in a.set:
+        apply_override(cfg, kv)
     return {"scan": cmd_scan, "news": cmd_news, "trade": cmd_trade, "backtest": cmd_backtest, "diagnose": cmd_diagnose}[a.cmd](cfg, a)
 
 

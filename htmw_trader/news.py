@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as dt
 
 from .config import parse_hhmm
-from .sessions import Calendar, to_et
+from .sessions import ET, Calendar, to_et
 
 
 def manual_flag(cfg: dict, symbol: str, day: dt.date) -> str | None:
@@ -31,52 +31,81 @@ def next_earnings(earnings: list[dict], today: dt.date) -> dt.date | None:
     return min(future) if future else None
 
 
-def upcoming_events(cfg: dict, cal: Calendar, today: dt.date) -> list[tuple[dt.date, str]]:
-    """Scheduled events relevant to the flatten rules: (event date, name)."""
+def next_earnings_event(earnings: list[dict], today: dt.date) -> dict | None:
+    future = sorted((e for e in earnings if e["date"] >= today), key=lambda e: e["date"])
+    return future[0] if future else None
+
+
+def _close_dt(cal: Calendar, d: dt.date) -> dt.datetime:
+    return cal.regular_close_dt(d)
+
+
+def event_windows(cfg: dict, cal: Calendar, today: dt.date, earnings: dict | None = None
+                  ) -> list[tuple[str, dt.datetime, dt.datetime]]:
+    """(name, flat-by deadline, resume time) for scheduled events from `today` on.
+    Between the deadline and the resume time the bot holds nothing and buys nothing."""
     ex = cfg["exits"]
-    ev = []
+    buf = dt.timedelta(minutes=ex.get("flatten_buffer_minutes", 10))
+    before = dt.timedelta(minutes=ex.get("event_pause_before_minutes", 15))
+    after = dt.timedelta(minutes=ex.get("event_resume_after_minutes", 15))
+    out = []
+
+    def add_release(name: str, day: dt.date, t: dt.time):
+        release = dt.datetime.combine(day, t, tzinfo=ET)
+        if cal.is_trading_day(day) and cal.regular_open_dt(day) < release < cal.regular_close_dt(day):
+            out.append((name, release - before, release + after))           # intraday: short pause
+        elif release <= cal.regular_open_dt(day) or not cal.is_trading_day(day):
+            prev = cal.prev_trading_day(day)                                    # before the open
+            nxt = day if cal.is_trading_day(day) else cal.next_trading_day(day)
+            out.append((name, _close_dt(cal, prev) - buf, cal.regular_open_dt(nxt)))
+        else:                                                                   # after the close
+            out.append((name, _close_dt(cal, day) - buf, cal.regular_open_dt(cal.next_trading_day(day))))
+
     if ex.get("flatten_before_macro", True):
-        ev += [(e["date"], e["name"]) for e in cfg["events"]["macro"]]
+        for e in cfg["events"]["macro"]:
+            if e["date"] >= today - dt.timedelta(days=1):
+                add_release(e["name"], e["date"], parse_hhmm(e.get("time", "08:30")))
     if ex.get("flatten_before_holidays", True):
-        ev += [(d, "market holiday") for d in cfg["events"]["holidays"]]
-        ev += [(d, "early close") for d in cfg["events"]["early_closes"]]
-    return sorted(e for e in ev if e[0] >= today)
+        for d in cfg["events"]["holidays"]:
+            if d >= today:
+                add_release("market holiday", d, dt.time(0, 0))
+        for d in cfg["events"]["early_closes"]:
+            if d >= today:
+                out.append(("early close", _close_dt(cal, d) - buf, cal.regular_open_dt(cal.next_trading_day(d))))
+    if earnings and ex.get("flatten_before_earnings", True):
+        t = earnings.get("time")
+        # unknown time -> assume before the open (the conservative choice)
+        add_release("own earnings", earnings["date"], t if isinstance(t, dt.time) and t != dt.time(0, 0) else dt.time(8, 0))
+    return sorted(out, key=lambda w: w[1])
 
 
-def flatten_reason(cfg: dict, cal: Calendar, now, earnings_date: dt.date | None = None) -> str | None:
-    """Should open positions be flattened now? Flat by `flatten_time` on the trading day before an
-    event (for early closes: 30 minutes before the early close, same day)."""
+def flatten_reason(cfg: dict, cal: Calendar, now, earnings: dict | None = None) -> str | None:
+    """Flatten when within `flatten_lead_minutes` of an event deadline (or already in the pause)."""
     now = to_et(now)
-    today = now.date()
-    if not cal.is_trading_day(today):
-        return None
-    ftime = parse_hhmm(cfg["exits"]["flatten_time"])
-    nxt = cal.next_trading_day(today)
-    for d, name in upcoming_events(cfg, cal, today):
-        if name == "early close":
-            if d == today and now.time() >= (dt.datetime.combine(d, cal.regular_close(d)) - dt.timedelta(minutes=30)).time():
-                return f"early close today"
-            continue
-        if d == today:
-            return f"{name} today"
-        # trading day immediately before the event (holidays: the last session before the closure)
-        if (d <= nxt) and now.time() >= ftime:
-            return f"{name} on {d}"
-    if earnings_date and cfg["exits"].get("flatten_before_earnings", True):
-        if earnings_date == today:
-            return "own earnings today"
-        if earnings_date <= nxt and now.time() >= ftime:
-            return f"own earnings on {earnings_date}"
+    lead = dt.timedelta(minutes=cfg["exits"].get("flatten_lead_minutes", 25))
+    for name, deadline, resume in event_windows(cfg, cal, now.date(), earnings):
+        if deadline - lead <= now < resume:
+            return f"{name}: flat by {deadline:%a %H:%M}, resume {resume:%a %H:%M}"
     return None
 
 
 def entries_blocked(cfg: dict, cal: Calendar, now) -> str | None:
-    """No new entries on an event day or the trading day before it (we'd have to flatten anyway)."""
-    today = to_et(now).date()
-    nxt = cal.next_trading_day(today)
-    for d, name in upcoming_events(cfg, cal, today):
-        if d <= nxt and name != "early close":
-            return f"{name} on {d}"
-        if d == today and name == "early close":
-            return "early close today"
+    """No new entries during an event pause, or when a forced flatten is too close to be worth it."""
+    now = to_et(now)
+    soon = dt.timedelta(minutes=cfg["exits"].get("min_minutes_before_flatten", 60))
+    for name, deadline, resume in event_windows(cfg, cal, now.date()):
+        if deadline - soon <= now < resume:
+            return f"{name}: paused until {resume:%a %H:%M}"
+    return None
+
+
+def entry_blocked_by_earnings(cfg: dict, cal: Calendar, now, earnings: dict | None) -> str | None:
+    if not earnings:
+        return None
+    now = to_et(now)
+    soon = dt.timedelta(minutes=cfg["exits"].get("min_minutes_before_flatten", 60))
+    for name, deadline, resume in event_windows({**cfg, "events": {"macro": [], "holidays": [], "early_closes": []}},
+                                                cal, now.date(), earnings):
+        if deadline - soon <= now < resume:
+            return f"{name}: flat by {deadline:%a %H:%M}"
     return None

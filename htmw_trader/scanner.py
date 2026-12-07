@@ -46,7 +46,7 @@ def scan(cfg, contest, cal: Calendar, provider, now, daily=None, intraday=None, 
     for sym in cfg["universe"]["symbols"]:
         # cheap pre-check before quote/earnings lookups
         c = evaluate(cfg, contest, cal, sym, now, daily, intraday, provider=None, earnings=[])
-        if c.reason not in ("no dip",) and not c.reason.startswith(("fewer", "price $", "low average", "no price", "drop ")):
+        if c.reason not in ("no dip",) and not c.reason.startswith(("fewer", "price $", "low average", "no price")) and "max" not in c.reason:
             c = evaluate(cfg, contest, cal, sym, now, daily, intraday, provider=provider, newsdesk=newsdesk)
         out.append(c)
     order = {READY: 0, WATCH: 1, SKIP: 2}

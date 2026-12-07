@@ -5,6 +5,7 @@ on:
       start: {description: "start date YYYY-MM-DD", default: "2025-01-01"}
       end: {description: "end date YYYY-MM-DD", default: "2026-12-04"}
       contest: {description: "contest whose commission to use", default: lwhs}
+      set: {description: "space-separated overrides, e.g. signal.dip_max_pct_with_market=6 exits.target_pct=5", default: ""}
 jobs:
   backtest:
     runs-on: ubuntu-latest
@@ -15,7 +16,8 @@ jobs:
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt
       - run: |
-          python -m htmw_trader backtest --start "${{ inputs.start }}" --end "${{ inputs.end }}" \
+          SETS=""; for kv in ${{ inputs.set }}; do SETS="$SETS --set $kv"; done
+          python -m htmw_trader $SETS backtest --start "${{ inputs.start }}" --end "${{ inputs.end }}" \
             --contest "${{ inputs.contest }}" --out reports/backtest
       - uses: actions/upload-artifact@v4
         with: {name: backtest, path: reports/backtest/}

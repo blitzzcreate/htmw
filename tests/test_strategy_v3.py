@@ -116,3 +116,52 @@ def test_sector_position_cap(cfg, market, tmp_path):
     cfg["sizing"]["max_positions_per_sector"] = 0
     out, st, _ = _run(cfg, market, tmp_path, 0, FakeDesk())
     assert "diversifying" in out and not st.positions
+
+
+def _deep_market(market, stock_pct, sector_pct):
+    from .conftest import make_intraday
+    day, daily, intra = market
+    intra = dict(intra)
+    pc = float(daily["NVDA"]["close"].iloc[-1])
+    f = 1 + stock_pct / 100
+    path = [f + 0.01, f + 0.005, f, f - 0.005, f - 0.002, f - 0.004, f - 0.002, f + 0.002, f + 0.004, f + 0.005, f + 0.006, f + 0.004]
+    intra["NVDA"] = make_intraday(day, pc, path)
+    spc = float(daily["SMH"]["close"].iloc[-1])
+    intra["SMH"] = make_intraday(day, spc, [1 + sector_pct / 100] * 12)
+    return day, daily, intra
+
+
+def test_deep_dip_allowed_only_when_market_falls(cfg, cal, market):
+    c = contest(cfg, "lwhs")
+    day, daily, intra = _deep_market(market, -8.5, -5.0)     # chip selloff: sector down too
+    deep = evaluate(cfg, c, cal, "NVDA", at(day, 10, 27), daily, intra, earnings=[], newsdesk=FakeDesk())
+    assert deep.status == "ready", deep.reason
+    assert any("deep market-driven" in n for n in deep.notes)
+    day, daily, intra = _deep_market(market, -8.5, 0.0)      # stock alone
+    alone = evaluate(cfg, c, cal, "NVDA", at(day, 10, 27), daily, intra, earnings=[], newsdesk=FakeDesk())
+    assert alone.status == "skip" and "not market-driven" in alone.reason
+    day, daily, intra = _deep_market(market, -13.0, -6.0)    # beyond 10% even with the market
+    too = evaluate(cfg, c, cal, "NVDA", at(day, 10, 27), daily, intra, earnings=[], newsdesk=FakeDesk())
+    assert too.status == "skip" and "max" in too.reason
+
+
+def test_takes_over_existing_positions(cfg, market, tmp_path):
+    import json
+    day, daily, intra = market
+    prices = {s: float(df["close"].iloc[-1]) for s, df in intra.items()}
+    # a position the user bought by hand, with an old sell order on it
+    (tmp_path / "b.json").write_text(json.dumps({
+        "cash": 80000, "positions": {"AVGO": {"shares": 60, "avg_cost": prices["AVGO"] * 0.99}},
+        "orders": [{"symbol": "AVGO", "side": "sell", "qty": 60, "type": "limit", "price": 9999.0,
+                    "duration": "gtc", "id": 1}], "next_id": 2}))
+    cfg["universe"]["symbols"] = [s for s in cfg["universe"]["symbols"] if s != "NVDA"]   # no new entries
+    out, st, b = _run(cfg, market, tmp_path, 0, FakeDesk(), prices)
+    p = st.positions["AVGO"]
+    assert p["adopted"] and p["status"] == "open" and "taking over AVGO" in out
+    legs = [o for o in b.open_orders() if o.symbol == "AVGO"]
+    assert sorted(o.type for o in legs) == ["limit", "stop"] and sum(o.qty for o in legs) == 60
+    assert all(o.price != 9999.0 for o in legs)                     # old order cancelled
+    assert p["target"] > prices["AVGO"] > p["stop"]
+    # next run: nothing new to take over, legs untouched
+    out, st, b = _run(cfg, market, tmp_path, 20, FakeDesk(), prices)
+    assert "taking over" not in out and len([o for o in b.open_orders() if o.symbol == "AVGO"]) == 2

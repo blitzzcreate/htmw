@@ -19,16 +19,17 @@ early_closes:      # 1:00 pm ET regular close
   - 2026-11-27
   - 2026-12-24
 
-macro:             # the bot is flat by the close of the trading day BEFORE each date
-  - {date: 2026-12-09, name: FOMC decision}
-  - {date: 2026-12-10, name: CPI (Nov)}
-  - {date: 2026-12-23, name: GDP Q3 third estimate (verify on bea.gov)}
-  - {date: 2027-01-13, name: CPI (Dec)}
-  - {date: 2027-01-27, name: FOMC decision}
-  - {date: 2027-02-11, name: CPI (Jan)}
-  - {date: 2027-03-17, name: FOMC decision}
-  - {date: 2027-04-28, name: FOMC decision}
-  - {date: 2027-06-09, name: FOMC decision}
+macro:             # time = release time ET. The bot is flat shortly before each release, pauses, then resumes.
+                   # Releases before the open (08:30) -> flat by the previous close, trade normally from the open.
+  - {date: 2026-12-09, time: "14:00", name: FOMC decision}
+  - {date: 2026-12-10, time: "08:30", name: CPI (Nov)}
+  - {date: 2026-12-23, time: "08:30", name: GDP Q3 third estimate (verify on bea.gov)}
+  - {date: 2027-01-13, time: "08:30", name: CPI (Dec)}
+  - {date: 2027-01-27, time: "14:00", name: FOMC decision}
+  - {date: 2027-02-11, time: "08:30", name: CPI (Jan)}
+  - {date: 2027-03-17, time: "14:00", name: FOMC decision}
+  - {date: 2027-04-28, time: "14:00", name: FOMC decision}
+  - {date: 2027-06-09, time: "14:00", name: FOMC decision}
   # TODO: add PCE (Personal Income & Outlays) and GDP release dates from bea.gov,
   # and CPI dates after February 2027 from bls.gov.
 

@@ -35,23 +35,29 @@ Yahoo Finance (`yfinance`). Orders go into HTMW through the website, using a hea
    - When an entry fills, it places the two exit orders, both Good Till Cancelled: a sell limit at
      the target on half the shares and a sell stop on the other half.
    - When one exit leg fills, it cancels the other and sells the rest at market.
-2. **Forced exits.** Sells at market after 5 trading days (time stop). It also flattens by 15:30 on the
-   trading day before an FOMC, CPI, GDP or PCE release, a market holiday or the stock's own earnings, and
-   30 minutes before an early close.
+2. **Forced exits.** Sells at market after 5 trading days (time stop). Around scheduled events it is
+   flat only for the event itself, then trades again:
+   - Release during market hours (e.g. the Fed at 2:00 pm): flat by 1:45, no buys from 12:45, resumes at 2:15.
+   - Release before the open (e.g. CPI at 8:30 am): flat by 3:50 pm the day before, resumes at the open.
+   - Holidays, early closes and the stock's own earnings: flat 10 minutes before the last close.
 3. **Scan and enter.** Ranks dip candidates (see below). For each *ready* signal it sizes the trade and
    places a Day limit buy slightly above the last price. It never adds to a position it already holds
    and never re-enters a stock it exited the same day.
 4. **Report.** Writes the job summary (account, actions, scanner table, hand-enterable trade plans) and
    commits state and reports to the `bot-state` branch.
 
-Positions you open yourself on HTMW (e.g. SPY, VOO, ALGT) are left alone, but they do count toward
-the 50% exposure cap.
+**Takeover of existing positions** (`execution.adopt_existing: true`): any position already in the
+account that the bot didn't open (e.g. SPY, VOO, ALGT, AMD, AVGO, CRWV bought by hand) gets the same
+treatment as the bot's own trades. Its old open orders are cancelled. It gets a target limit and a stop
+from today's price, plus the 5-day time stop and the event flattening. Set the flag to `false` to
+leave manual holdings alone.
 
 ## Strategy (all thresholds in `config/config.yaml`)
 
 - **Universe:** large, liquid stocks and ETFs (`universe.symbols`). Skips anything under $5, under
   1M average daily volume or with less than 20 days of history.
-- **Dip:** current price (from any session) is 3–6% below the last 4pm close. Every bar is tagged
+- **Dip:** current price (from any session) is 3–6% below the last 4pm close. When the sector or the
+  whole market is falling too, dips of up to 10% are allowed (`signal.dip_max_pct_with_market`). Every bar is tagged
   overnight, pre-market, regular or after-hours on the 23/5 schedule. A trading day runs from 8pm to
   8pm ET.
 - **Liquidity:** each session has its own minimum volume and maximum spread. Extended sessions are
@@ -106,6 +112,7 @@ python -m htmw_trader news NVDA AMD               # what the news check says rig
 python -m htmw_trader trade --mode paper         # simulated broker, no HTMW
 python -m htmw_trader trade --mode dry-run       # HTMW, preview only (needs HTMW_USERNAME/PASSWORD)
 python -m htmw_trader backtest --start 2025-01-01 --end 2026-12-04
+python -m htmw_trader --set signal.dip_max_pct_with_market=6 backtest --start 2025-01-01 --end 2026-12-04
 python -m pytest -q
 ```
 

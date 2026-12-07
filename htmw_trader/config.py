@@ -23,7 +23,8 @@ def load_config(path: str | Path | None = None) -> dict:
     cfg["events"] = {
         "holidays": [_date(d) for d in events.get("holidays") or []],
         "early_closes": [_date(d) for d in events.get("early_closes") or []],
-        "macro": [{"date": _date(e["date"]), "name": e["name"]} for e in events.get("macro") or []],
+        "macro": [{"date": _date(e["date"]), "name": e["name"], "time": str(e.get("time", "08:30"))}
+                  for e in events.get("macro") or []],
     }
     cfg["events"]["catalysts"] = [
         {**c, "from": _date(c["from"]), "until": _date(c["until"])} for c in events.get("catalysts") or []]

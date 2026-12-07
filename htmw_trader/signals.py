@@ -133,9 +133,11 @@ def evaluate(cfg: dict, contest: dict, cal: Calendar, symbol: str, now, daily: d
     if dip > -sig["dip_min_pct"]:
         c.reason = "no dip"
         return c
-    if dip < -sig["dip_max_pct"]:
-        c.reason = f"drop {dip:.1f}% deeper than {sig['dip_max_pct']}% max"
+    max_wm = sig.get("dip_max_pct_with_market", sig["dip_max_pct"])
+    if dip < -max_wm:
+        c.reason = f"drop {dip:.1f}% deeper than {max_wm}% max"
         return c
+    too_deep_alone = dip < -sig["dip_max_pct"]   # allowed only if the market/sector is falling too
 
     # per-session liquidity
     f = sig["session_filters"].get(c.session)
@@ -203,6 +205,11 @@ def evaluate(cfg: dict, contest: dict, cal: Calendar, symbol: str, now, daily: d
             c.with_market = True   # headlines explain the drop by external factors
         positive = v.positive_catalyst
         c.news_note = f"news ({v.method}): {v.reason}"
+    if too_deep_alone and not c.with_market:
+        c.reason = f"drop {dip:.1f}% deeper than {sig['dip_max_pct']}% and not market-driven"
+        return c
+    if too_deep_alone:
+        c.notes.append(f"deep market-driven dip (allowed to {max_wm:.0f}%)")
     if not c.with_market and not overreaction and dip <= -sig["idiosyncratic_skip_dip_pct"]:
         c.reason = "company-specific drop (sector and market flat)"
         return c
