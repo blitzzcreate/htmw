@@ -50,12 +50,12 @@ def mkt(dcfg, cal):
     return daily, intra
 
 
-def _pass(cfg, daily, intra, tmp_path, now, prices=None, broker_state=None):
+def _pass(cfg, daily, intra, tmp_path, now, prices=None, desk=None):
     prices = prices or {s: float(df["close"].iloc[-1]) for s, df in intra.items()}
     intra = {s: df[df.index <= now] for s, df in intra.items()}
     b = PaperBroker(tmp_path / "b.json", prices, commission=10)
     st = State.load(tmp_path, "lwhs")
-    eng = DayTrader(cfg, contest(cfg, "lwhs"), b, FakeProvider(daily, intra), st, now)
+    eng = DayTrader(cfg, contest(cfg, "lwhs"), b, FakeProvider(daily, intra), st, now, newsdesk=desk)
     out = eng.run()
     st.save()
     return out, st, b
@@ -134,6 +134,8 @@ def test_everything_sold_before_the_close(dcfg, mkt, tmp_path):
     assert "selling MSFT" in out and "MSFT" not in b.account().positions      # not today's day trade
     assert "NVDA" in b.account().positions
     out, st, b = _pass(dcfg, daily, intra, tmp_path, at(15, 50), prices)
+    assert "end of day" not in out and "NVDA" in b.account().positions        # still trading at 15:50
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(15, 55), prices)
     assert "end of day" in out
     assert not b.account().positions and not b.open_orders()
     # after the close: no orders at all
@@ -144,15 +146,14 @@ def test_everything_sold_before_the_close(dcfg, mkt, tmp_path):
 def test_shaky_open_waits_for_a_bounce(dcfg, mkt, tmp_path):
     daily, intra = mkt
     pc = float(daily["NVDA"]["close"].iloc[-1])
-    # opens 2% lower, keeps sliding to -3%, then higher lows from 9:55
-    intra = dict(intra, NVDA=make_intraday(DAY, pc, [0.98, 0.975, 0.972, 0.97, 0.971, 0.972, 0.974, 0.976,
-                                                    0.978, 0.981, 0.983, 0.985]))
+    # opens 2% lower, keeps sliding to -3% by 9:40, then a higher low and a bounce by 9:50
+    intra = dict(intra, NVDA=make_intraday(DAY, pc, [0.98, 0.975, 0.97, 0.972, 0.975, 0.978, 0.98, 0.982]))
     _pass(dcfg, daily, intra, tmp_path, at(8, 30))
     out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 31), {"NVDA": pc * 0.98})
     assert "buying" not in out and st.data["day"]["picks"][0]["when"] == "wait"
     out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 46), {"NVDA": pc * 0.97})
     assert "buying" not in out                                        # still falling
-    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(10, 22), {"NVDA": pc * 0.983})
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 51), {"NVDA": pc * 0.975})
     assert "buying NVDA" in out and "higher low" in out
 
 
@@ -200,3 +201,23 @@ def test_intraday_replay_buys_the_dip_and_is_flat_by_the_close(cfg, market):
     assert len(nv) == 1 and nv[0]["time"] >= "10:00"            # waited for the higher low, not the open
     assert set(nv[0]["exits"]) <= {"target", "stop", "close"} and len(nv[0]["exits"]) == 2   # two exit orders
     assert res["stats"]["days"] == 1
+
+
+def test_bad_news_waits_for_a_bounce_instead_of_skipping(dcfg, mkt, tmp_path):
+    from htmw_trader.headlines import CompanyVerdict
+
+    from .test_strategy_v3 import FakeDesk
+    daily, intra = mkt
+    desk = FakeDesk({"NVDA": CompanyVerdict("NVDA", True, "major", reason="probe", key_headline="SEC probe")})
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(8, 30), desk=desk)
+    r = st.data["day"]["picks"][0]
+    assert r["symbol"] == "NVDA" and r["when"] == "wait" and "SEC probe" in r["why"]
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 31), desk=desk)
+    assert "buying" not in out                         # not at the open: only after it shows a bounce
+
+
+def test_no_buys_after_ten(dcfg, mkt, tmp_path):
+    daily, intra = mkt
+    _pass(dcfg, daily, intra, tmp_path, at(9, 25))
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(10, 1))       # first pass after the open is too late
+    assert "buying" not in out and "SKIPPED NVDA" in out and not b.account().positions

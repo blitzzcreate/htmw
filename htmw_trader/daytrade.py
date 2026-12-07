@@ -227,38 +227,37 @@ class DayTrader(Engine):
         cands, _ = rank_picks(self.cfg, self.contest, daily, last)
         self.load_prices([p.symbol for p in cands[: dc["picks"] * 3]])
         risk_off = bool(self.market_view and self.market_view.risk_off)
-        chosen, notes = [], []
-        for p in cands:
-            if len(chosen) >= dc["picks"]:
-                break
-            why_skip, wait = None, []
-            earn = [e for e in (self.provider.earnings(p.symbol) or []) if e.get("date") in (last, self.today)]
-            if earn:
-                why_skip = "earnings " + ("today" if earn[0]["date"] == self.today else "were the reason for the drop")
-            if not why_skip and self.news is not None and self.news.enabled:
-                v = self.news.company(p.symbol, {"dip_pct": p.dip_pct, "sector": p.sector,
-                                                 "sector_pct": p.sector_pct, "market_pct": p.market_pct})
-                if v.company_negative and v.severity == "major":
-                    why_skip = f"own bad news: {v.key_headline or v.reason}"
-                elif v.company_negative:
-                    wait.append(f"some negative news ({v.key_headline or v.reason})")
+        # Nothing is ruled out for bad news or earnings: everything is sold by the close, so the question is
+        # only whether it bounces today. Bad news lowers a dip's rank and means waiting for the bounce to show.
+        scored = []
+        for p in cands[: dc["picks"] * 3]:
+            wait, score = [], p.score
+            if self.news is not None and self.news.enabled:
+                try:
+                    v = self.news.company(p.symbol, {"dip_pct": p.dip_pct, "sector": p.sector,
+                                                     "sector_pct": p.sector_pct, "market_pct": p.market_pct})
+                except Exception as e:  # noqa: BLE001
+                    log.warning("news for %s failed: %s", p.symbol, e)
+                    v = None
+                if v is not None and v.company_negative:
+                    score -= dc["bad_news_penalty"] if v.severity == "major" else dc["bad_news_penalty"] / 2
+                    wait.append(f"{v.severity} bad news ({v.key_headline or v.reason})")
+                if v is not None and v.market_driven:
+                    score += dc["market_driven_bonus"] / 2
             pre = self.prices.get(p.symbol)
             gap = (pre / p.prev_close - 1) * 100 if pre else None
-            if not why_skip and gap is not None and gap <= -dc["skip_premarket_drop_pct"]:
-                why_skip = f"still falling before the open ({gap:+.1f}%)"
-            elif gap is not None and gap <= -dc["wait_gap_pct"]:
+            if gap is not None and gap <= -dc["wait_gap_pct"]:
                 wait.append(f"down {gap:+.1f}% before the open")
             if risk_off:
                 wait.append("market news is risk-off")
-            if why_skip:
-                notes.append(f"{p.symbol} ({p.dip_pct:+.1f}%): {why_skip}")
-                continue
-            rec = asdict(p) | {"status": "pending", "when": "wait" if wait else "open",
+            scored.append((score, p, wait))
+        scored.sort(key=lambda x: -x[0])
+        chosen = [asdict(p) | {"score": round(sc, 2), "status": "pending", "when": "wait" if wait else "open",
                                "why": "; ".join(wait) or "clean dip: buy at the open"}
-            chosen.append(rec)
+                  for sc, p, wait in scored[: dc["picks"]]]
+        notes = [f"{p.symbol} {p.dip_pct:+.1f}% (rank {sc:.1f})" for sc, p, _ in scored[dc["picks"]:]]
         if len(chosen) < dc["min_picks"]:
-            self.act(f"no trades today: only {len(chosen)} clean dip(s) from {last:%a}"
-                     + (f" (passed on: {'; '.join(notes)})" if notes else ""))
+            self.act(f"no trades today: only {len(chosen)} dip(s) from {last:%a}")
             chosen = []
         self.day.update(picked=True, picks=chosen, picked_at=self.now.isoformat())
         if chosen:
@@ -266,7 +265,7 @@ class DayTrader(Engine):
                 f"{r['symbol']} {r['dip_pct']:+.1f}% {last:%a} (target +{r['target_pct']}%, stop -{r['stop_pct']}%, "
                 f"{'buy at the open' if r['when'] == 'open' else 'wait for a bounce: ' + r['why']})" for r in chosen))
         if notes and chosen:
-            self.act("passed on: " + "; ".join(notes))
+            self.act("also dipped, ranked lower: " + "; ".join(notes))
 
     # buying --------------------------------------------------------------------------------------------
     def bounced(self, sym: str) -> tuple[bool, str]:
@@ -304,10 +303,6 @@ class DayTrader(Engine):
             if not px or not len(self.today_regular(sym)):
                 continue                                   # no price from today's session yet
             today = (px / r["prev_close"] - 1) * 100
-            if today <= -dc["skip_premarket_drop_pct"]:
-                r.update(status="skipped", why=f"kept falling ({today:+.1f}% today)")
-                self.act(f"SKIPPED {sym}: kept falling ({today:+.1f}% today)")
-                continue
             if r["when"] == "open" and today <= -dc["wait_gap_pct"]:
                 r.update(when="wait", why=f"opened {today:+.1f}% lower")
             if r["when"] == "wait":

@@ -283,8 +283,20 @@ def cmd_daytrade_loop(cfg, a):
     if not cal.is_trading_day(start.date()):
         _summary(f"{start:%Y-%m-%d} is not a trading day — nothing to do.")
         return 0
-    stop_at = min(start + dt.timedelta(minutes=a.minutes),
-                  cal.regular_close_dt(start.date()) + dt.timedelta(minutes=a.after_close_minutes))
+    dc, d = cfg["daytrade"], start.date()
+    open_dt, close_dt = cal.regular_open_dt(d), cal.regular_close_dt(d)
+    watch_open = (open_dt - dt.timedelta(minutes=dc["watch_open_from_minutes"]),
+                  dt.datetime.combine(d, dt.time.fromisoformat(dc["watch_open_until"]), tzinfo=ET))
+    watch_close = (close_dt - dt.timedelta(minutes=dc["watch_close_minutes"]),
+                   close_dt + dt.timedelta(minutes=a.after_close_minutes))
+    if a.minutes:                                   # manual: run this long
+        stop_at = start + dt.timedelta(minutes=a.minutes)
+    elif watch_open[0] <= start < watch_open[1]:    # around the open: watch every minute for the buys
+        stop_at = watch_open[1]
+    elif watch_close[0] <= start < watch_close[1]:  # last stretch: watch every minute, sell everything
+        stop_at = watch_close[1]
+    else:                                           # otherwise: one check (scheduled every 20 minutes)
+        stop_at = start
     poll = cfg["daytrade"].get("poll_seconds", 60)
     user, pw = os.environ.get("HTMW_USERNAME"), os.environ.get("HTMW_PASSWORD")
     if a.mode != "paper" and (not user or not pw):
@@ -360,11 +372,12 @@ def main(argv=None) -> int:
     t.add_argument("--debug-dir", default=str(ROOT / "debug"))
     t.add_argument("--no-news", action="store_true", help="skip the online news check")
 
-    dl = sub.add_parser("daytrade-loop", help="day trading: run passes every minute for a while")
+    dl = sub.add_parser("daytrade-loop", help="day trading: one check, or every minute around the open and close")
     dl.add_argument("--mode", choices=["dry-run", "live"], default="dry-run")
     dl.add_argument("--contest", default="all")
-    dl.add_argument("--minutes", type=float, default=200, help="stop after this long (GitHub runs chunks)")
-    dl.add_argument("--after-close-minutes", type=float, default=6)
+    dl.add_argument("--minutes", type=float, default=0,
+                    help="run this long; 0 (default) = by the clock: every minute in the open/close windows, else once")
+    dl.add_argument("--after-close-minutes", type=float, default=2)
     dl.add_argument("--state-dir", default=str(ROOT / "botstate" / "state"))
     dl.add_argument("--debug-dir", default=str(ROOT / "debug"))
     dl.add_argument("--no-news", action="store_true")

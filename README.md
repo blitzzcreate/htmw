@@ -68,6 +68,32 @@ treatment as the bot's own trades. Its old open orders are cancelled. It gets a 
 from today's price, plus the 5-day time stop and the event flattening. Set the flag to `false` to
 leave manual holdings alone.
 
+## Day trading (`strategy: day`, the current strategy)
+
+Settings in `config/config.yaml` under `daytrade:`. Times are New York time.
+
+- **9:00–9:20, before the open:** ranks the previous session's dips (down 2–7%, or up to 10% when its sector
+  or the market fell too) by how big the drop was for that stock, using its average daily move. It picks the
+  top 4. Bad news or earnings don't rule a stock out, because everything is sold the same day. They lower
+  its rank, and the bot waits for a bounce before buying it.
+- **9:20–10:00, checks every minute:** buys clean dips at the open. A pick with bad news, a further drop
+  before the open, or a risk-off market is bought only after it shows a higher low and a bounce off the
+  day's low. No buys after 10:00.
+- **Size:** 88% of equity split over the picks, at most $25K and 25% of equity per stock.
+- **Exits:** a limit sell rests at HTMW at a small target (0.5 × the stock's average daily move, 1–4%).
+  The bot sells at market if a stop is hit (0.35 × the average daily move, 0.75–2.5%). Target and stop
+  come from the live yfinance price at the buy, because HTMW's own prices run about 15 minutes behind.
+- **Between 10:00 and 3:40:** one check every 20 minutes for the stops.
+- **3:40–4:02, checks every minute:** at **3:55** it cancels every order and sells every position,
+  including ones it didn't buy. Nothing is held overnight. Anything that is somehow still held is sold at
+  the next open.
+- Workflow `daytrade.yml` (the 20-minute `trade.yml` engine is idle in day mode). Set `strategy: swing`
+  to go back to the older buy-the-dip strategy described below.
+
+Backtests (hourly yfinance bars, 2025 and Dec 2025 – Dec 2026) lost money in both accounts: the bounce
+after a down day mostly happens overnight and at the open. The "wait for a bounce" rule can't be backtested
+on hourly bars.
+
 ## Strategy (all thresholds in `config/config.yaml`)
 
 - **Universe:** large, liquid stocks and ETFs (`universe.symbols`). Skips anything under $5, under

@@ -1,12 +1,13 @@
 name: daytrade
-# Day trading (config.yaml `strategy: day`): one job runs a pass every minute for up to ~3.5 hours, from
-# 8:40 am New York time until just after the 4pm close. The crons queue the next chunk behind the running
-# one (same concurrency group), so a new chunk starts as soon as the last one ends, and a crashed chunk is
-# replaced within 30 minutes. Outside the window (or in swing mode) the gate stops a run in seconds.
+# Day trading (config.yaml `strategy: day`). Runs every 20 minutes from 9:00 am to 4:10 pm New York time.
+# A run in 9:20-10:00 stays on and checks every minute (picks, buys at the open, waiting for bounces); a
+# run in 3:40-4:02 does the same until everything is sold at 3:55. Other runs do one check and stop.
+# Runs that arrive while one is going queue behind it; each decides what to do from the clock.
 
 on:
   schedule:
-    - cron: "10,40 12-20 * * 1-5"
+    - cron: "0,20,40 13-20 * * 1-5"
+    - cron: "10 21 * * 1-5"
   workflow_dispatch:
     inputs:
       mode:
@@ -15,8 +16,8 @@ on:
         options: [dry-run, live]
         default: dry-run
       minutes:
-        description: "run this long (minutes)"
-        default: "200"
+        description: "keep checking this long (0 = by the clock)"
+        default: "0"
 
 concurrency:
   group: daytrader
@@ -28,7 +29,7 @@ permissions:
 jobs:
   trade:
     runs-on: ubuntu-latest
-    timeout-minutes: 230
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,7 +70,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # scheduled runs are live only when the repo variable LIVE_TRADING is "true"
           MODE: ${{ inputs.mode || (vars.LIVE_TRADING == 'true' && 'live' || 'dry-run') }}
-          MINUTES: ${{ inputs.minutes || '200' }}
+          MINUTES: ${{ inputs.minutes || '0' }}
         run: |
           mkdir -p botstate/reports
           python -m htmw_trader daytrade-loop --mode "$MODE" --minutes "$MINUTES" \

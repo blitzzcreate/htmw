@@ -18,6 +18,9 @@ daytrade:
   market_driven_pct: 1.0      # sector ETF or SPY down at least this much: the drop is "with the market"
   market_driven_bonus: 0.5
   etf_bonus: 0.3
+  bad_news_penalty: 1.0       # the stock's own bad news (major; half for minor) lowers its rank and means
+                              # waiting for a bounce before buying. Nothing is skipped for news or earnings:
+                              # everything is sold by the close, so only today's bounce matters
   trend_days: 0               # >0: skip stocks below their N-day average
   trend_tolerance_pct: 0
   history_days: 120
@@ -31,15 +34,18 @@ daytrade:
   # timing (New York time)
   pick_after: "08:00"         # pre-market prices and overnight news are in by then
   wait_gap_pct: 1.5           # down this much more before/at the open: wait for a bounce instead of buying at the open
-  skip_premarket_drop_pct: 5.0   # down this much more today: skip it
   wait_min_minutes: 15        # waiting picks: earliest buy is 15 minutes after the open
   bounce_pct: 0.4             # ...and only once the price is this far off the day's low with a higher low
-  wait_until: "10:30"         # still falling then: skip it
-  buy_cutoff: "11:00"
-  flatten_minutes_before_close: 12   # sell everything from 15:48 (12:48 on early-close days)
+  wait_until: "10:00"         # still falling then: no bounce today, skip it
+  buy_cutoff: "10:00"         # no new buys after 10:00
+  flatten_minutes_before_close: 5    # sell everything at 15:55 New York time (12:55 on early-close days)
+  # when the bot watches every minute (otherwise it checks every 20 minutes)
+  watch_open_from_minutes: 10       # from 9:20 (10 minutes before the open)...
+  watch_open_until: "10:00"         # ...until 10:00, the last chance to buy
+  watch_close_minutes: 20           # and from 15:40, to be sure everything is sold by 15:55
   sell_unmanaged: true        # positions the bot didn't buy today are sold too: cash every night
   bar_interval: 1m
-  poll_seconds: 60
+  poll_seconds: 60            # during the watched windows
   backtest:
     entry_slippage_pct: 0.05
     stop_slippage_pct: 0.1

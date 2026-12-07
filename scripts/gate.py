@@ -28,8 +28,8 @@ def strategy(path: Path = Path(__file__).resolve().parent.parent / "config" / "c
 
 
 def daytrade_window(now: dt.datetime) -> bool:
-    """Day trading: from 8:40 (picks before the open) until just after the 4pm close, weekdays."""
-    return now.weekday() < 5 and dt.time(8, 40) <= now.time() < dt.time(16, 5)
+    """Day trading: 9:00 to 16:15 New York time on weekdays (picks before the open, last fills after the close)."""
+    return now.weekday() < 5 and dt.time(9, 0) <= now.time() < dt.time(16, 15)
 
 
 def in_window(now: dt.datetime, night: bool) -> bool:
