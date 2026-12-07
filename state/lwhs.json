@@ -1,25 +1,5 @@
 {
   "positions": {
-    "AMD": {
-      "symbol": "AMD",
-      "status": "closing",
-      "shares": 38,
-      "planned_shares": 38,
-      "add_shares": 0,
-      "limit_price": 427.83349609375,
-      "entry_price": 447.26,
-      "ref_price": 427.83349609375,
-      "target": 449.23,
-      "stop": 410.72,
-      "entry_day": "2026-12-07",
-      "opened": "2026-12-07T12:08:16.199227-05:00",
-      "time_stop": "2026-12-10",
-      "adopted": true,
-      "notes": "taken over from an existing position",
-      "legs_placed": true,
-      "leg_shares": 38,
-      "status_reason": "major company news (keywords): AI Chips Today - AMD Faces Legal Scrutiny Amid Alleged Misconduct and Market Decline"
-    },
     "AVGO": {
       "symbol": "AVGO",
       "status": "open",
@@ -81,19 +61,47 @@
       "planned_shares": 584,
       "add_shares": 0,
       "symbol": "AEO",
-      "status": "pending",
+      "status": "open",
       "shares": 584,
       "limit_price": 20.27,
-      "target": 21.28,
-      "stop": 19.46,
+      "target": 20.4,
+      "stop": 20.0,
       "time_stop": "2026-12-10",
       "opened": "2026-12-07T12:08:16.199227-05:00",
       "dip_pct": -3.56,
-      "notes": "reclaimed opening-range low 20.18; news (keywords): no notable company news; with sector/market"
+      "notes": "reclaimed opening-range low 20.18; news (keywords): no notable company news; with sector/market",
+      "entry_price": 20.2,
+      "legs_placed": false,
+      "leg_shares": 584,
+      "status_reason": "held overnight from None by mistake: sold at the open"
     }
   },
   "orders_placed": 10,
-  "history": [],
+  "history": [
+    {
+      "symbol": "AMD",
+      "status": "closing",
+      "shares": 38,
+      "planned_shares": 38,
+      "add_shares": 0,
+      "limit_price": 427.83349609375,
+      "entry_price": 447.26,
+      "ref_price": 427.83349609375,
+      "target": 449.23,
+      "stop": 410.72,
+      "entry_day": "2026-12-07",
+      "opened": "2026-12-07T12:08:16.199227-05:00",
+      "time_stop": "2026-12-10",
+      "adopted": true,
+      "notes": "taken over from an existing position",
+      "legs_placed": true,
+      "leg_shares": 38,
+      "status_reason": "major company news (keywords): AI Chips Today - AMD Faces Legal Scrutiny Amid Alleged Misconduct and Market Decline",
+      "closed": "2026-12-07T13:13:16.098915-05:00",
+      "exit_reason": "major company news (keywords): AI Chips Today - AMD Faces Legal Scrutiny Amid Alleged Misconduct and Market Decline",
+      "exit_price": 427.6000061035156
+    }
+  ],
   "seen_fills": [
     "03c4f693-ef6f-4dc4-9af5-07248987f6f9",
     "4c863d9f-4697-4440-b636-2dbc55286e1a",
@@ -129,5 +137,11 @@
     "dc736ce2-76d3-4aa6-99d3-33af862df5ac",
     "914e7729-9b74-4225-8592-33ba184c0d4c"
   ],
-  "trades_filled": 4
+  "trades_filled": 4,
+  "day": {
+    "date": "2026-12-07",
+    "picked": false,
+    "picks": [],
+    "equity_at_open": null
+  }
 }
