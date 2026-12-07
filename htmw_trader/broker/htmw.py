@@ -355,11 +355,11 @@ class HTMWBroker(Broker):
             self._loc(t["quantity"]).fill("1")
             self._select(t["order_type"], t["options"]["limit"])
             self._loc(t["price"]).fill("1.00")
-            report["trade_buttons"] = self.page.evaluate("""() => [...document.querySelectorAll(
-                  'button, input[type=submit], input[type=button], a.btn, a[class*=btn], a[onclick], [role=button]')]
-                .map(e => [e.tagName, e.id, (e.className || '').toString().slice(0, 40),
-                           (e.innerText || e.value || '').trim().slice(0, 40), e.offsetParent !== null])
-                .filter(x => x[3])""")
+            report["trade_buttons"] = self.page.evaluate("""() => [...document.querySelectorAll('body *')]
+                .filter(e => /preview|review|place|submit|confirm/i.test((e.innerText || e.value || '').trim().slice(0, 30))
+                             && (e.innerText || e.value || '').trim().length < 30)
+                .map(e => [e.tagName, e.id, (e.className || '').toString().slice(0, 50), e.getAttribute('type') || '',
+                           (e.innerText || e.value || '').trim(), e.offsetParent !== null])""")
             self.snapshot("diag-trade-filled")
         except Exception as e:  # noqa: BLE001
             report["trade_buttons"] = [f"error: {e}"]

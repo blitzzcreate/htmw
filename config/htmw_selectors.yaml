@@ -7,7 +7,7 @@ urls:
   login: /login
   balances: /accounting/accountbalance
   positions: /accounting/openpositions
-  orders: /accounting/openorders
+  orders: /trading/orderhistory
   trade: /trading/equities
 
 login:
