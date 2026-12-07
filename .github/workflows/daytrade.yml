@@ -1,0 +1,96 @@
+name: daytrade
+# Day trading (config.yaml `strategy: day`). Runs every 20 minutes from 9:00 am to 4:10 pm New York time.
+# A run in 9:20-10:00 stays on and checks every minute (picks, buys at the open, waiting for bounces); a
+# run in 3:40-4:02 does the same until everything is sold at 3:55. Other runs do one check and stop.
+# Runs that arrive while one is going queue behind it; each decides what to do from the clock.
+
+on:
+  schedule:
+    - cron: "0,20,40 13-20 * * 1-5"
+    - cron: "10 21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run fills in orders without submitting; live submits"
+        type: choice
+        options: [dry-run, live]
+        default: dry-run
+      minutes:
+        description: "keep checking this long (0 = by the clock)"
+        default: "0"
+
+concurrency:
+  group: daytrader
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  trade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            config
+      - id: gate
+        run: python3 scripts/gate.py daytrade >> "$GITHUB_OUTPUT"
+
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: bot-state
+          path: botstate
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+      - if: steps.gate.outputs.run == 'true'
+        name: Install
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - if: steps.gate.outputs.run == 'true'
+        name: Day-trading loop
+        env:
+          HTMW_USERNAME: ${{ secrets.HTMW_USERNAME }}
+          HTMW_PASSWORD: ${{ secrets.HTMW_PASSWORD }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # scheduled runs are live only when the repo variable LIVE_TRADING is "true"
+          MODE: ${{ inputs.mode || (vars.LIVE_TRADING == 'true' && 'live' || 'dry-run') }}
+          MINUTES: ${{ inputs.minutes || '0' }}
+        run: |
+          mkdir -p botstate/reports
+          python -m htmw_trader daytrade-loop --mode "$MODE" --minutes "$MINUTES" \
+            --state-dir botstate/state --debug-dir debug \
+            | tee -a "botstate/reports/$(TZ=America/New_York date +%F)-$MODE.md"
+
+      - if: always() && steps.gate.outputs.run == 'true'
+        name: Save bot state and reports
+        working-directory: botstate
+        run: |
+          git config user.name "htmw-bot"
+          git config user.email "htmw-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "bot run $(TZ=America/New_York date '+%F %H:%M') ET"
+          for i in 1 2 3; do git push && break || (git pull --rebase && sleep 5); done
+
+      - if: always() && steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-${{ github.run_id }}
+          path: debug/
+          if-no-files-found: ignore
+          retention-days: 7

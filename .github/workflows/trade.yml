@@ -35,9 +35,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            config
       - id: gate
-        run: python3 scripts/gate.py >> "$GITHUB_OUTPUT"
+        run: python3 scripts/gate.py trade >> "$GITHUB_OUTPUT"
 
       - if: steps.gate.outputs.run == 'true'
         uses: actions/checkout@v4
