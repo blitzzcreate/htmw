@@ -356,10 +356,13 @@ class DayTrader(Engine):
             shares = h.shares if h else 0
             if p["status"] == "pending":
                 if shares > 0:
-                    e = h.avg_cost or p["limit_price"]
+                    e = h.avg_cost or p["limit_price"]          # what HTMW charged (for the P&L)
+                    # target and stop come from the live yfinance price at the buy, not HTMW's
+                    # ~15-minute-old quote
+                    base = p.get("ref_price") or e
                     p.update(status="open", shares=shares, entry_price=e,
-                             target=round(e * (1 + p.get("target_pct", 1.0) / 100), 2),
-                             stop=round(e * (1 - p.get("stop_pct", 1.0) / 100), 2))
+                             target=round(base * (1 + p.get("target_pct", 1.0) / 100), 2),
+                             stop=round(base * (1 - p.get("stop_pct", 1.0) / 100), 2))
                     self.act(f"entry filled: {sym} {shares} sh @ {e:.2f} -> sell at {p['target']:.2f}, "
                              f"stop {p['stop']:.2f}")
                     if self.now < self.flatten_dt:
