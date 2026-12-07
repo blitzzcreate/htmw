@@ -205,6 +205,9 @@ class DayTrader(Engine):
         cutoff = self.dc["start_now_cutoff"] if start_now else self.dc["buy_cutoff"]
         if start_now and day["picked"] and not any(r["status"] in ("pending", "bought") for r in day["picks"]):
             day["picked"] = False            # a mid-day start replaces a morning with no trades
+        if start_now and self.open_dt <= self.now < self.flatten_dt:
+            day["buy_now"] = True
+            self.adopt_held(acct)
         if not day["picked"] and self.at(self.dc["pick_after"]) <= self.now < self.at(cutoff):
             self.make_picks(acct)
         if self.open_dt <= self.now < self.flatten_dt:
@@ -222,6 +225,35 @@ class DayTrader(Engine):
                 self.act("holding from before today: " + ", ".join(acct.positions) + " — selling at the open")
         return self.render_day(acct)
 
+    def adopt_held(self, acct: Account):
+        """Mid-day start: whatever is already in the account becomes one of today's trades (target + stop
+        from the live price), so it isn't bought twice and is watched like the rest."""
+        daily = None
+        for sym, h in acct.positions.items():
+            if h.shares <= 0 or (sym in self.st.positions and self.st.positions[sym].get("day_trade")):
+                continue
+            px = self.prices.get(sym)
+            if not px:
+                continue
+            if daily is None:
+                daily = self.provider.daily(sorted(acct.positions), days=40)
+            t, s_ = levels(self.dc, atr_pct(daily.get(sym), 14) or 2.0)
+            p = {"symbol": sym, "status": "open", "shares": h.shares, "planned_shares": h.shares, "add_shares": 0,
+                 "limit_price": px, "ref_price": px, "entry_price": h.avg_cost or px,
+                 "target": round(px * (1 + t / 100), 2), "stop": round(px * (1 - s_ / 100), 2),
+                 "target_pct": t, "stop_pct": s_, "entry_day": str(self.today), "opened": self.now.isoformat(),
+                 "time_stop": str(self.today), "day_trade": True, "legs_placed": False, "adopted": True}
+            self.act(f"taking over {sym} as today's trade: {h.shares} sh, cost {h.avg_cost:.2f}, now {px:.2f} "
+                     f"-> sell at {p['target']:.2f}, stop {p['stop']:.2f}")
+            self.broker.cancel_orders(sym)
+            self.place_target(sym, p, h.shares)
+            if not self.dry:
+                self.st.positions[sym] = p
+            if not self.pick_rec(sym):
+                self.day["picks"].append({"symbol": sym, "dip_pct": 0.0, "prev_close": px, "target_pct": t,
+                                          "stop_pct": s_, "status": "bought", "when": "open", "why": "already held",
+                                          "shares": h.shares})
+
     # picking -------------------------------------------------------------------------------------------
     def make_picks(self, acct: Account):
         dc = self.dc
@@ -238,6 +270,8 @@ class DayTrader(Engine):
         risk_off = bool(self.market_view and self.market_view.risk_off)
         # Nothing is ruled out for bad news or earnings: everything is sold by the close, so the question is
         # only whether it bounces today. Bad news lowers a dip's rank and means waiting for the bounce to show.
+        held = [r for r in self.day["picks"] if r["status"] == "bought"]
+        cands = [p for p in cands if p.symbol not in acct.positions and not self.pick_rec(p.symbol)]
         scored = []
         for p in cands[: dc["picks"] * 3]:
             wait, score = [], p.score
@@ -260,13 +294,14 @@ class DayTrader(Engine):
             if risk_off:
                 wait.append("market news is risk-off")
             if intraday:
-                wait.append(f"down {p.dip_pct:+.1f}% today: buy once it bounces")
+                wait = []           # mid-day start: buy now, then the usual checks every 20 minutes
             scored.append((score, p, wait))
         scored.sort(key=lambda x: -x[0])
         chosen = [asdict(p) | {"score": round(sc, 2), "status": "pending", "when": "wait" if wait else "open",
                                "why": "; ".join(wait) or "clean dip: buy at the open"}
-                  for sc, p, wait in scored[: dc["picks"]]]
-        notes = [f"{p.symbol} {p.dip_pct:+.1f}% (rank {sc:.1f})" for sc, p, _ in scored[dc["picks"]:]]
+                  for sc, p, wait in scored[: max(dc["picks"] - len(held), 0)]]
+        notes = [f"{p.symbol} {p.dip_pct:+.1f}% (rank {sc:.1f})" for sc, p, _ in scored[max(dc["picks"] - len(held), 0):]]
+        chosen = held + chosen
         if len(chosen) < dc["min_picks"]:
             self.act(f"no trades today: only {len(chosen)} dip(s) from {last:%a}")
             chosen = []
@@ -315,7 +350,9 @@ class DayTrader(Engine):
             if not px or not len(self.today_regular(sym)):
                 continue                                   # no price from today's session yet
             today = (px / r["prev_close"] - 1) * 100
-            if r["when"] == "open" and today <= -dc["wait_gap_pct"]:
+            if day.get("buy_now"):
+                r["when"] = "open"
+            elif r["when"] == "open" and today <= -dc["wait_gap_pct"]:
                 r.update(when="wait", why=f"opened {today:+.1f}% lower")
             if r["when"] == "wait":
                 if self.now < self.open_dt + dt.timedelta(minutes=dc["wait_min_minutes"]):

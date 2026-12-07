@@ -252,26 +252,34 @@ def test_swing_leftovers_wait_for_the_sell_off(dcfg, mkt, tmp_path):
     assert "MSFT" not in b.account().positions and "end of day" in out
 
 
-def test_start_now_picks_todays_drops_and_buys_after_a_bounce(dcfg, mkt, tmp_path):
-    daily, intra = mkt
+def _with_today(daily, changes):
     daily = dict(daily)
-    for s, chg in (("NVDA", -3.0), ("SMH", -2.0), ("AMD", 0.0), ("MSFT", 0.0), ("SPY", -0.5), ("XLK", 0.0)):
+    for s, chg in changes.items():
         df = daily[s]
         pc = float(df["close"].iloc[-1])
         today = pd.DataFrame({"open": pc, "high": pc, "low": pc * (1 + chg / 100) * 0.995, "close": pc * (1 + chg / 100),
                               "volume": 5e6}, index=[DAY])
         daily[s] = pd.concat([df, today])
-    pc = float(daily["NVDA"]["close"].iloc[-2])
-    # slid to -3.5% by 13:15, then a higher low and a bounce
-    path = [0.99] * 40 + [0.975, 0.97, 0.965, 0.966, 0.969, 0.972]
-    intra = dict(intra, NVDA=make_intraday(DAY, pc, path))
+    return daily
+
+
+def test_start_now_buys_todays_drops_at_once(dcfg, mkt, tmp_path):
+    import json
+    daily, intra = mkt
+    daily = _with_today(daily, {"NVDA": -3.0, "AMD": -2.5, "SMH": -2.0, "MSFT": 0.0, "SPY": -0.5, "XLK": 0.0})
+    pcs = {s: float(daily[s]["close"].iloc[-1]) for s in daily}
+    intra = {s: make_intraday(DAY, pcs[s], [1.0] * 50) for s in daily}
+    prices = {s: pcs[s] for s in daily}
+    # AMD was already bought (e.g. by an earlier run): taken over, not bought again
+    (tmp_path / "b.json").write_text(json.dumps({
+        "cash": 80000, "positions": {"AMD": {"shares": 100, "avg_cost": pcs["AMD"]}}, "orders": [], "next_id": 1}))
     dcfg["daytrade"]["pick_from"] = "today"
-    t0 = intra["NVDA"].index[-1]
-    out, st, b = _pass(dcfg, daily, intra, tmp_path, t0 - dt.timedelta(minutes=10))
-    r = st.data["day"]["picks"][0]
-    assert r["symbol"] == "NVDA" and r["when"] == "wait" and "buy once it bounces" in r["why"]
-    assert "buying" not in out
-    # a later regular run (normal settings) still has until 15:00 for this pick
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(13, 30), prices)
+    assert "taking over AMD" in out and "buying NVDA" in out and "buying AMD" not in out
+    assert st.positions["AMD"]["day_trade"] and [o.symbol for o in b.open_orders()] == ["AMD"]   # its target
+    picks = {r["symbol"]: r["status"] for r in st.data["day"]["picks"]}
+    assert picks == {"AMD": "bought", "NVDA": "bought"}
+    # next run (regular settings, 20 minutes later): no new buys, the target goes on NVDA
     dcfg["daytrade"]["pick_from"] = "previous"
-    out, st, b = _pass(dcfg, daily, intra, tmp_path, t0 + dt.timedelta(minutes=1), {"NVDA": pc * 0.972})
-    assert "buying NVDA" in out
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(13, 50), prices)
+    assert "buying" not in out and sorted(o.symbol for o in b.open_orders()) == ["AMD", "NVDA"]
