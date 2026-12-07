@@ -43,7 +43,7 @@ trade:
     day: "day"
     gtc: "(gtc|good.?(til|till|until).?cancel)"
   success_text: ["Order Placed", "order has been placed", "successfully", "Order Confirmation"]
-  error_text: ["error", "invalid", "insufficient", "not allowed", "rejected", "exceeds"]
+  error_text: ["error", "invalid", "insufficient", "not allowed", "rejected", "exceeds", "must not", "must be"]
 
 orders:
   cancel: ["text:Cancel", "css:a[title*='Cancel']", "css:.cancel-order"]

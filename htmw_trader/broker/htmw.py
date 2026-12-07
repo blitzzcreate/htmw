@@ -359,7 +359,7 @@ class HTMWBroker(Broker):
             self._settle()
             self._loc(t["quantity"]).fill("1")
             self._select(t["order_type"], t["options"]["limit"])
-            self._loc(t["price"]).fill("1.00")
+            self._loc(t["price"]).fill("5.00")
             report["trade_buttons"] = self.page.evaluate("""() => [...document.querySelectorAll('body *')]
                 .filter(e => /preview|review|place|submit|confirm/i.test((e.innerText || e.value || '').trim().slice(0, 30))
                              && (e.innerText || e.value || '').trim().length < 30)
