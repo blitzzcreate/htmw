@@ -51,11 +51,14 @@ class Engine:
     def place_exit_legs(self, sym: str, p: dict, shares: int):
         split = self.cfg["execution"]["exit_split"]
         t_sh = round(shares * split) if shares > 1 else 0
+        ok = True
         if t_sh:
-            self.order(Order(sym, "sell", t_sh, "limit", p["target"], "gtc"))
-        self.order(Order(sym, "sell", shares - t_sh, "stop", p["stop"], "gtc"))
-        p["legs_placed"] = not self.dry
+            ok = self.order(Order(sym, "sell", t_sh, "limit", p["target"], "gtc"))
+        ok = self.order(Order(sym, "sell", shares - t_sh, "stop", p["stop"], "gtc")) and ok
+        # if a leg failed, the next run cancels whatever did go in and places both legs again
+        p["legs_placed"] = ok and not self.dry
         p["leg_shares"] = shares
+        return ok
 
     def sell_all(self, sym: str, shares: int, reason: str):
         self.broker.cancel_orders(sym)
@@ -119,6 +122,8 @@ class Engine:
                     self.sell_all(sym, shares, "retry close")
                 continue
             if not p.get("legs_placed"):
+                if any(o.symbol == sym for o in orders):
+                    self.broker.cancel_orders(sym)
                 self.place_exit_legs(sym, p, shares)
             elif p.get("adding") and shares > p.get("leg_shares", shares):
                 # second half filled: re-place both exit legs for the whole position

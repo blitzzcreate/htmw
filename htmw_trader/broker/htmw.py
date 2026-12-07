@@ -125,6 +125,16 @@ class HTMWBroker(Broker):
             raise HTMWError(f"none of these elements found on {p.url}: {candidates}")
         return None
 
+    def _wait_loc(self, candidates, timeout_ms: int = 15000):
+        """Like _loc, but keeps looking while the page finishes an AJAX refresh (e.g. the quote lookup)."""
+        waited = 0
+        while True:
+            el = self._loc(candidates, required=False)
+            if el is not None or waited >= timeout_ms:
+                return el if el is not None else self._loc(candidates)
+            self.page.wait_for_timeout(500)
+            waited += 500
+
     def _select(self, candidates, pattern: str):
         el = self._loc(candidates)
         opts = el.locator("option").all()
@@ -288,20 +298,39 @@ class HTMWBroker(Broker):
         return n
 
     def place_order(self, o: Order) -> bool:
+        desc = f"{o.side} {o.qty} {o.symbol} {o.type}{' @ %.2f' % o.price if o.price else ''} {o.duration}"
+        for attempt in (1, 2):
+            try:
+                return self._place_order(o, desc)
+            except HTMWError as e:
+                self.snapshot(f"order-error-{o.symbol}")
+                log.error("could not enter %s (attempt %d): %s | page says: %s | buttons: %s", desc, attempt, e,
+                          self._page_messages(), self._visible_buttons())
+        return False
+
+    def _visible_buttons(self) -> list[str]:
+        try:
+            return self.page.evaluate("""() => [...document.querySelectorAll('a[id^=btn], button, input[type=submit]')]
+                .filter(e => e.offsetParent !== null).map(e => (e.id ? '#' + e.id + ' ' : '') + (e.innerText || e.value || '').trim())
+                .slice(0, 15)""")
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _place_order(self, o: Order, desc: str) -> bool:
         t = self.sel["trade"]
         opt = t["options"]
         self._goto("trade")
         self._select(t["action"], opt[o.side])
         self._loc(t["symbol"]).fill(o.symbol)
         self.page.keyboard.press("Tab")
-        self._loc(t["quantity"]).fill(str(o.qty))
+        self._settle()                      # HTMW looks up the quote and redraws the form
+        self._wait_loc(t["quantity"]).fill(str(o.qty))
         self._select(t["order_type"], opt[o.type])
         if o.type in ("limit", "stop"):
-            self._loc(t["price"]).fill(f"{o.price:.2f}")
+            self._wait_loc(t["price"]).fill(f"{o.price:.2f}")
         self._select(t["duration"], opt["gtc" if o.duration == "gtc" else "day"])
-        self._loc(t["preview"]).click()
+        self._wait_loc(t["preview"]).click()
         self._settle()
-        desc = f"{o.side} {o.qty} {o.symbol} {o.type}{' @ %.2f' % o.price if o.price else ''} {o.duration}"
         confirm = self._loc(t["confirm"], required=False)
         if confirm is None:
             # HTMW rejected the order at preview (e.g. "Fill price must not be below minimum $5.00")
