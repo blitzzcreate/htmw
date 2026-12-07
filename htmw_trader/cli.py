@@ -91,6 +91,11 @@ def cmd_trade(cfg, a):
                     _summary(Engine(cfg, c, b, prov, st, now, newsdesk=desk).run())
             st.save()
         except Exception as e:  # noqa: BLE001
+            # keep what the run already did (positions taken over, orders placed), so the next run doesn't redo it
+            try:
+                st.save()
+            except Exception:  # noqa: BLE001
+                log.exception("could not save state for %s", c["key"])
             log.exception("contest %s failed", c["key"])
             _summary(f"## {c['name']}\n**ERROR:** {e}\n")
             rc = 1

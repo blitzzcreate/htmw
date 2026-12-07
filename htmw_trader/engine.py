@@ -83,6 +83,7 @@ class Engine:
         return ok
 
     def sell_all(self, sym: str, shares: int, reason: str):
+        self.act(f"selling {sym}: {reason}")
         self.broker.cancel_orders(sym)
         self.order(Order(sym, "sell", shares, "market"))
         if not self.dry:
@@ -248,8 +249,8 @@ class Engine:
             pnl = (px / h.avg_cost - 1) * 100 if h.avg_cost else 0.0
             self.act(f"taking over {sym}: {h.shares} sh, cost {h.avg_cost:.2f}, now {px:.2f} ({pnl:+.1f}%) "
                      f"-> target {ex.target:.2f} / stop {ex.stop:.2f}, time stop {p['time_stop']}")
-            if any(o.symbol == sym for o in orders):
-                self.broker.cancel_orders(sym)
+            # always clear old sell orders first: HTMW refuses new ones while they cover the shares
+            self.broker.cancel_orders(sym)
             self.place_exit_legs(sym, p, h.shares)
             if not self.dry:
                 self.st.positions[sym] = p

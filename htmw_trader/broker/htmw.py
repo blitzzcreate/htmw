@@ -137,6 +137,9 @@ class HTMWBroker(Broker):
 
     def _select(self, candidates, pattern: str):
         el = self._loc(candidates)
+        if not el.is_enabled():
+            # HTMW locks some fields for some orders (e.g. Order Term is always Day for a market order)
+            return (el.evaluate("e => e.options[e.selectedIndex] ? e.options[e.selectedIndex].text : ''") or "").strip()
         opts = el.locator("option").all()
         rx = re.compile(pattern, re.I)
         for o in opts:
@@ -258,8 +261,9 @@ class HTMWBroker(Broker):
                 s = str(r[sym]).strip().split()[0].upper() if pd.notna(r[sym]) else ""
                 if not re.fullmatch(r"[A-Z.\-]{1,6}", s):
                     continue
-                if status is not None and "open" not in str(r[status]).lower():
-                    continue
+                st = str(r[status]).lower() if status is not None else "open"
+                if any(x in st for x in ("cancel", "fill", "expire", "reject", "execut")):
+                    continue                # anything not finished (Open, Pending, ...) is still working
                 sd = str(r[side]).lower() if side is not None else ""
                 ot = str(r[otype]).lower() if otype is not None else ""
                 out.append(Order(s, "sell" if "sell" in sd else "buy", int(abs(_num(r[qty]) or 0)),
@@ -329,7 +333,7 @@ class HTMWBroker(Broker):
         for attempt in (1, 2):
             try:
                 return self._place_order(o, desc)
-            except HTMWError as e:
+            except Exception as e:  # noqa: BLE001  (HTMW errors and browser timeouts: one bad order mustn't stop the run)
                 self.snapshot(f"order-error-{o.symbol}")
                 log.error("could not enter %s (attempt %d): %s | page says: %s | buttons: %s", desc, attempt, e,
                           self._page_messages(), self._visible_buttons())

@@ -71,12 +71,14 @@ sizing:
     window_minutes: 120
 
 exits:
-  target_pct: 4.0             # +3-5%
+  # tighter gap between the limit sell and the stop (backtests 2025 and 2026, both contests: +3/-2 with stops capped
+  # at 4% beat +4/-3 with stops up to 10% in all four runs)
+  target_pct: 3.0
   target_pct_high_vol: 5.0
-  stop_pct: 3.0
+  stop_pct: 2.0
   atr_days: 14
   atr_stop_mult: 1.5          # wider stop on volatile names: max(stop_pct, 1.5 x ATR%)
-  max_stop_pct: 10.0          # log used up to 10% on CRWV
+  max_stop_pct: 4.0           # volatile names: stop at most 4% below (was 10%)
   stop_overrides: {}          # per-symbol stop %, e.g. {CRWV: 10, AMD: 6}
   hold_days: 3                # time stop, trading days (backtests 2025 and 2026: 3 beat 5 and 8 for both contests)
   # once a position is up this much, its stop moves to break-even (+ breakeven_lock_pct): a winner can't become a loser
