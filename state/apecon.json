@@ -1,5 +1,6 @@
 {
   "positions": {},
   "orders_placed": 0,
-  "history": []
+  "history": [],
+  "seen_fills": []
 }
