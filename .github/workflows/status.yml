@@ -1,0 +1,11 @@
+name: status
+# Shows whether scheduled runs trade live. Places no orders.
+on: workflow_dispatch
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          if [ "${{ vars.LIVE_TRADING }}" = "true" ]; then echo "LIVE_TRADING=on: scheduled runs submit real orders"
+          else echo "LIVE_TRADING=off (value: '${{ vars.LIVE_TRADING }}'): scheduled runs are dry runs"; fi
+          echo "## Live trading: $([ "${{ vars.LIVE_TRADING }}" = "true" ] && echo ON || echo OFF)" >> "$GITHUB_STEP_SUMMARY"
