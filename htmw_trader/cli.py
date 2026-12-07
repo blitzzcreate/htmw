@@ -141,6 +141,15 @@ def cmd_diagnose(cfg, a):
             rep["parse_error"] = str(e)
     Path(a.debug_dir).mkdir(parents=True, exist_ok=True)
     (Path(a.debug_dir) / "diagnose.json").write_text(json.dumps(rep, indent=2, default=str))
+    # also print a compact version to the log (form fields and table headers; no values typed into fields)
+    for key in ("balances", "positions", "orders", "trade"):
+        r = rep.get(key) or {}
+        print(f"=== {key}: {r.get('url') or r.get('error')}")
+        for t in r.get("tables", []):
+            print(f"  table: {t}")
+        for c in r.get("controls", []):
+            opts = f" options={c['options'][:12]}" if c.get("options") else ""
+            print(f"  {c['tag']} id={c['id']!r} name={c['name']!r} type={c['type']!r} label={str(c['label'])[:50]!r}{opts}")
     _summary("```json\n" + json.dumps({k: rep.get(k) for k in ("parsed_account", "parse_error")}, indent=2,
                                       default=str) + "\n```")
     return 0
