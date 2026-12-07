@@ -139,7 +139,7 @@ def _grid(cfg, c, daily, start, end, spec: str) -> int:
     rows.sort(key=lambda r: -r[0])
     out = [f"### Grid {start} to {end} ({c['key']})", "",
            "| Settings | Return % | Max DD % | Trades | Win % | Profit factor |", "|---|---|---|---|---|---|"]
-    out += [f"| {' '.join(kv.split('.')[-1] for kv in combo)} | {r:+.2f} | {s['max_drawdown_pct']} | {s['trades']} "
+    out += [f"| {' '.join(kv.split('=')[0].split('.')[-1] + '=' + kv.split('=', 1)[1] for kv in combo)} | {r:+.2f} | {s['max_drawdown_pct']} | {s['trades']} "
             f"| {s['win_rate_pct']} | {s['profit_factor']} |" for r, combo, s in rows]
     _summary("\n".join(out))
     return 0
