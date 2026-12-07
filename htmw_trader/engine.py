@@ -121,20 +121,40 @@ class Engine:
                 continue
             t = f" at {when:%H:%M}" if when.hour or when.minute else ""
             if f.side == "sell":
-                entry = self.entry_price_of(f.symbol)
-                pnl = f" (bought @ {entry:.2f}, P&L {(f.price - entry) * f.qty - fee:+,.2f})" if entry else ""
-                self.act(f"sold: {f.qty} {f.symbol} @ {f.price:.2f}{t}{pnl}")
+                rec = self.record_of(f.symbol)
+                entry = rec.get("entry_price")
+                pnl = f" (bought @ {entry:.2f}, P&L {(f.price - entry) * f.qty - fee:+,.2f}, " \
+                      f"{(f.price / entry - 1) * 100:+.1f}%)" if entry else ""
+                why = self.sale_reason(rec, f.price)
+                self.act(f"sold: {f.qty} {f.symbol} @ {f.price:.2f}{t}{pnl}{' — ' + why if why else ''}")
             else:
                 self.act(f"bought: {f.qty} {f.symbol} @ {f.price:.2f}{t}")
             if not self.dry:
                 seen.append(f.key)
         del seen[:-500]
 
-    def entry_price_of(self, sym: str) -> float | None:
+    def record_of(self, sym: str) -> dict:
+        """The bot's record of a position: open, or the most recently closed one."""
         p = self.st.positions.get(sym)
         if p is None:
             p = next((h for h in reversed(self.st.data["history"]) if h.get("symbol", "") == sym), None)
-        return (p or {}).get("entry_price") or None
+        return p or {}
+
+    def entry_price_of(self, sym: str) -> float | None:
+        return self.record_of(sym).get("entry_price") or None
+
+    @staticmethod
+    def sale_reason(rec: dict, price: float) -> str:
+        """Why a position was sold: the bot's own reason (time stop, event, news), else which exit leg."""
+        if rec.get("status_reason"):
+            return rec["status_reason"]
+        if rec.get("target") and price >= rec["target"] * 0.995:
+            return "target hit"
+        if rec.get("stop") and price <= rec["stop"] * 1.005:
+            return "stop hit"
+        if rec.get("status") == "closing" or rec.get("exit_reason"):
+            return "rest of the position after an exit order filled"
+        return "sold outside the bot" if not rec else ""
 
     def reconcile(self, acct: Account, orders: list[Order]):
         held = acct.positions

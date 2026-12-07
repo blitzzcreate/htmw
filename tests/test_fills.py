@@ -32,15 +32,23 @@ class FillBroker(Broker):
 def test_fills_are_reported_once_with_profit(cfg, tmp_path):
     c = contest(cfg, "lwhs")
     st = State.load(tmp_path, "lwhs")
-    st.data["history"].append({"symbol": "SPY", "entry_price": 770.11, "shares": 16})
+    st.data["history"].append({"symbol": "SPY", "entry_price": 770.11, "shares": 16, "target": 762.42,
+                               "stop": 702.82})
     fills = [Fill("SPY", "sell", 16, 762.42, "12/15/2026 10:12:05 AM", "9001"),
              Fill("NVDA", "buy", 20, 180.42, "12/15/2026 10:26:40 AM", "9002"),
              Fill("AMD", "sell", 5, 400.0, "12/14/2026 3:00:00 PM", "8000")]        # yesterday: skipped
     now = dt.datetime(2026, 12, 15, 10, 45, tzinfo=ET)
     e = Engine(cfg, c, FillBroker(fills), None, st, now)
     e.record_fills()
-    assert e.actions == ["sold: 16 SPY @ 762.42 at 10:12 (bought @ 770.11, P&L -133.04)",
+    assert e.actions == ["sold: 16 SPY @ 762.42 at 10:12 (bought @ 770.11, P&L -133.04, -1.0%) — target hit",
                          "bought: 20 NVDA @ 180.42 at 10:26"]
     e2 = Engine(cfg, c, FillBroker(fills), None, st, now + dt.timedelta(minutes=20))
     e2.record_fills()
     assert e2.actions == []
+
+
+def test_sale_reasons():
+    assert Engine.sale_reason({"status_reason": "time stop (5 trading days)"}, 10) == "time stop (5 trading days)"
+    assert Engine.sale_reason({"target": 100, "stop": 90}, 100.2) == "target hit"
+    assert Engine.sale_reason({"target": 100, "stop": 90}, 89.9) == "stop hit"
+    assert Engine.sale_reason({}, 50) == "sold outside the bot"
