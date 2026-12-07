@@ -15,6 +15,9 @@ on:
       contest:
         description: "contest key from config.yaml (or all)"
         default: all
+      now:
+        description: "testing only: pretend it is this New York time, e.g. 2026-12-04T11:00 (leave empty)"
+        default: ""
 
 concurrency:
   group: trader
@@ -67,9 +70,11 @@ jobs:
           # scheduled runs are live only when the repo variable LIVE_TRADING is "true"
           MODE: ${{ inputs.mode || (vars.LIVE_TRADING == 'true' && 'live' || 'dry-run') }}
           CONTEST: ${{ inputs.contest || 'all' }}
+          NOW: ${{ inputs.now || '' }}
         run: |
           mkdir -p botstate/reports
-          python -m htmw_trader trade --mode "$MODE" --contest "$CONTEST" \
+          if [ -n "$NOW" ] && [ "$MODE" = "live" ]; then echo "'now' is for dry runs only"; exit 1; fi
+          python -m htmw_trader trade --mode "$MODE" --contest "$CONTEST" ${NOW:+--now "$NOW"} \
             --state-dir botstate/state --debug-dir debug \
             | tee -a "botstate/reports/$(TZ=America/New_York date +%F)-$MODE.md"
 
