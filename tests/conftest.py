@@ -12,6 +12,8 @@ from htmw_trader.sessions import ET, Calendar
 def cfg():
     c = load_config()
     c["execution"]["htmw_night_fills"] = False   # tests use regular hours unless they turn night trading on
+    for k in c["contests"]:                      # base settings; tests of the contest overrides add them back
+        k.pop("overrides", None)
     return c
 
 

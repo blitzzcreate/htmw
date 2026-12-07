@@ -60,7 +60,7 @@ def test_manual_flag(cfg, cal, market):
 def test_sizing_caps(cfg):
     c = contest(cfg, "lwhs")
     assert position_size(cfg, c, 100_000, 100_000, 0, 100, 4)[0] == 75
-    assert position_size(cfg, c, 100_000, 100_000, 46_000, 100, 4)[0] == 0   # 50% exposure cap
+    assert position_size(cfg, c, 100_000, 100_000, 76_000, 100, 4)[0] == 0   # 80% exposure cap
     assert position_size(cfg, c, 300_000, 300_000, 0, 100, 4)[0] == 100       # $10K max
 
 

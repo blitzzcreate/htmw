@@ -49,6 +49,25 @@ def contest(cfg: dict, key: str) -> dict:
     raise KeyError(f"unknown contest {key!r}")
 
 
+def _merge(dst: dict, src: dict):
+    for k, v in src.items():
+        if isinstance(v, dict) and isinstance(dst.get(k), dict):
+            _merge(dst[k], v)
+        else:
+            dst[k] = v
+
+
+def for_contest(cfg: dict, contest: dict) -> dict:
+    """The config with a contest's `overrides` applied (e.g. bigger positions where commissions are high)."""
+    ov = contest.get("overrides")
+    if not ov:
+        return cfg
+    import copy
+    out = copy.deepcopy(cfg)
+    _merge(out, ov)
+    return out
+
+
 def scale_in_enabled(cfg: dict, contest: dict) -> bool:
     """Two-half buying: on unless the contest turns it off (e.g. where commissions are high)."""
     return bool(contest.get("scale_in", cfg["sizing"].get("scale_in", {}).get("enabled")))

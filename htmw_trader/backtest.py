@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .config import reference_symbols
+from .config import for_contest, reference_symbols
 from .sessions import Calendar
 from .signals import universe_ok
 from .sizing import atr_pct, exit_levels, position_size
@@ -34,6 +34,7 @@ class BTTrade:
     shares: int
     target: float
     stop: float
+    backup: float = 0.0
     exit_day: dt.date | None = None
     exit: float | None = None
     reason: str = ""
@@ -45,17 +46,26 @@ class BTTrade:
 
 def run_backtest(cfg: dict, contest: dict, daily: dict[str, pd.DataFrame], start: dt.date, end: dt.date,
                  out_dir: str | Path | None = None) -> dict:
+    import re
+    cfg = for_contest(cfg, contest)
     cal = Calendar.from_config(cfg)
-    sig, bt = cfg["signal"], cfg["backtest"]
+    sig, bt, exc, exs = cfg["signal"], cfg["backtest"], cfg["execution"], cfg["exits"]
     commission = contest.get("commission", 0.0)
-    legs = 3 if cfg["execution"]["exit_split"] not in (0, 1) else 2
+    bot = exc.get("exit_mode", "split") == "bot"
+    legs = 2 if bot or exc["exit_split"] in (0, 1) else 3
+    slip = bt.get("bot_stop_slippage_pct", 0.5) / 100     # the bot sees a stop only at its next run
+    backup_pct = exc.get("backup_stop_extra_pct", 3.0) / 100
+    be_trig, be_lock = exs.get("breakeven_trigger_pct"), exs.get("breakeven_lock_pct", 0.2) / 100
+    keep_min = exs.get("event_keep_winners_min_gain_pct")
     u = cfg["universe"]
     days = sorted({d for df in daily.values() for d in df.index if start <= d <= end})
     cash = float(bt["start_equity"])
     open_t: dict[str, BTTrade] = {}
     closed: list[BTTrade] = []
     curve = []
-    macro = {e["date"] for e in cfg["events"]["macro"]} | set(cfg["events"]["holidays"])
+    pat = re.compile(exs.get("flatten_macro_pattern") or ".", re.I)
+    macro = {e["date"] for e in cfg["events"]["macro"] if pat.search(e["name"])}
+    holidays = set(cfg["events"]["holidays"])
 
     def bar(sym, d):
         df = daily.get(sym)
@@ -74,7 +84,9 @@ def run_backtest(cfg: dict, contest: dict, daily: dict[str, pd.DataFrame], start
 
     for i, d in enumerate(days):
         nxt = days[i + 1] if i + 1 < len(days) else None
-        flatten_today = nxt is not None and any(d < m <= nxt for m in macro)
+        macro_next = nxt is not None and any(d < m <= nxt for m in macro)
+        holiday_next = nxt is not None and any(d < m <= nxt for m in holidays)
+        flatten_today = macro_next or holiday_next
         # --- exits
         for sym, t in list(open_t.items()):
             b = bar(sym, d)
@@ -83,13 +95,22 @@ def run_backtest(cfg: dict, contest: dict, daily: dict[str, pd.DataFrame], start
             o, h, l, c = (float(b[k]) for k in ("open", "high", "low", "close"))
             exit_px = reason = None
             if l <= t.stop:
-                exit_px, reason = min(o, t.stop), "stop"
+                exit_px = min(o, t.stop)
+                if bot:   # sold at the next run, a little lower; the backup stop at HTMW caps the damage
+                    exit_px = max(exit_px * (1 - slip), min(o, t.backup))
+                reason = "break-even stop" if t.stop >= t.entry else "stop"
             elif h >= t.target:
                 exit_px, reason = max(o, t.target), "target"
-            elif cal.trading_days_between(t.entry_day, d) >= cfg["exits"]["hold_days"]:
+            elif cal.trading_days_between(t.entry_day, d) >= exs["hold_days"]:
                 exit_px, reason = c, "time stop"
             elif flatten_today:
-                exit_px, reason = c, "event flatten"
+                winner = keep_min is not None and (c / t.entry - 1) * 100 >= keep_min
+                if holiday_next or not winner:
+                    exit_px, reason = c, "event flatten"
+                else:                                   # hold the winner through it, stop at break-even
+                    t.stop = max(t.stop, t.entry * (1 + be_lock))
+            if exit_px is None and be_trig is not None and h >= t.entry * (1 + be_trig / 100):
+                t.stop = max(t.stop, t.entry * (1 + be_lock))
             if exit_px is not None:
                 t.exit_day, t.exit, t.reason = d, exit_px, reason
                 cash += exit_px * t.shares - commission * (legs - 1)
@@ -139,7 +160,7 @@ def run_backtest(cfg: dict, contest: dict, daily: dict[str, pd.DataFrame], start
                     continue
                 cash -= entry * shares + commission
                 exposure += entry * shares
-                open_t[sym] = BTTrade(sym, d, entry, shares, ex.target, ex.stop)
+                open_t[sym] = BTTrade(sym, d, entry, shares, ex.target, ex.stop, ex.stop * (1 - backup_pct))
         mtm = sum(float(bar(s, d)["close"] if bar(s, d) is not None else t.entry) * t.shares
                   for s, t in open_t.items())
         curve.append((d, cash + mtm))
@@ -156,9 +177,15 @@ def run_backtest(cfg: dict, contest: dict, daily: dict[str, pd.DataFrame], start
         s = spy["close"].reindex(eq.index).ffill()
         bench = s / s.dropna().iloc[0] * bt["start_equity"]
     stats = _stats(closed, eq, bench, commission, legs)
+    by_sym = {}
+    for t in closed:
+        s = by_sym.setdefault(t.symbol, [0, 0.0, 0])
+        s[0] += 1
+        s[1] += t.pnl - commission * legs
+        s[2] += (t.pnl - commission * legs) > 0
     if out_dir:
         _write(out_dir, closed, eq, bench, stats)
-    return {"stats": stats, "trades": closed, "equity": eq, "benchmark": bench}
+    return {"stats": stats, "trades": closed, "equity": eq, "benchmark": bench, "by_symbol": by_sym}
 
 
 def _stats(trades, eq, bench, commission, legs) -> dict:

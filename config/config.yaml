@@ -57,7 +57,7 @@ sizing:
   # wider stop -> smaller position (log: AMD 6% stop, CRWV 10% stop at $5K).
   # dollars = min(pct_equity sizing, risk_per_trade_pct x equity / stop%)
   risk_per_trade_pct: 0.005
-  max_total_exposure_pct: 0.50
+  max_total_exposure_pct: 0.80   # use up to 80% of equity (both contests; AP Econ could use margin but doesn't)
   cash_reserve_pct: 0.02      # always keep some cash (log kept $1.7-10K aside)
   max_sector_exposure_pct: 0.25   # spread across sectors (log swapped into non-tech names)
   max_positions_per_sector: 2
@@ -79,6 +79,9 @@ exits:
   max_stop_pct: 10.0          # log used up to 10% on CRWV
   stop_overrides: {}          # per-symbol stop %, e.g. {CRWV: 10, AMD: 6}
   hold_days: 5                # time stop, trading days
+  # once a position is up this much, its stop moves to break-even (+ breakeven_lock_pct): a winner can't become a loser
+  breakeven_trigger_pct: 2.0
+  breakeven_lock_pct: 0.2
   # scheduled events (Fed, CPI, GDP, holidays, own earnings): be flat by the deadline, pause, then resume
   #   release during market hours (Fed 14:00): deadline = release - event_pause_before_minutes,
   #                                            resume  = release + event_resume_after_minutes
@@ -89,6 +92,10 @@ exits:
   flatten_lead_minutes: 25    # the bot runs every ~20 min, so start flattening this long before the deadline
   min_minutes_before_flatten: 60  # no new entry if a forced flatten is less than this far away
   flatten_before_macro: true
+  flatten_macro_pattern: "FOMC|CPI|PCE"   # which macro releases pause trading (GDP revisions rarely move markets)
+  # hold positions up at least this much through Fed/CPI-type releases (stop moved to break-even) instead of
+  # selling and paying to buy back; losers are still sold. Holidays and own earnings always mean selling.
+  event_keep_winners_min_gain_pct: 1.5
   flatten_before_holidays: true
   flatten_before_earnings: true
 
@@ -102,6 +109,10 @@ execution:
     min_session_bars: 6       # 5-min bars needed in the current session before a higher low can confirm
     pause_premarket_releases: true  # CPI at 8:30 etc.: pause 8:15-8:45 instead of being flat from the prior close
   exit_split: 0.5             # 50% limit-at-target, 50% stop, both GTC
+  # exit_mode "split": the two GTC orders above. "bot": the bot sells at the target and the stop itself at its
+  # next run (one sale, one commission) and HTMW holds only a backup stop backup_stop_extra_pct below the stop
+  exit_mode: split
+  backup_stop_extra_pct: 3.0
   # if one leg fills, cancel the other and sell the rest at market
   sync_legs: true
   # take over positions the bot did not open (e.g. bought by hand): give them target/stop orders and
@@ -180,6 +191,9 @@ contests:
     min_price: 3.0
     max_trades: 2500
     scale_in: false             # $10 commissions: buy the whole position at once (saves a commission per trade)
+    overrides:                  # $10 commissions: fewer, bigger trades and one sale per trade
+      sizing: {pct_equity: 0.12, min_usd: 10000, max_usd: 20000}
+      execution: {exit_mode: bot}
   - key: apecon
     name: "Shoda's 5th period AP Econ 2026"
     enabled: true
@@ -195,3 +209,4 @@ contests:
 backtest:
   start_equity: 100000
   confirm_bounce_pct: 0.5     # daily-bar proxy for "stopped falling": entry = low x (1 + bounce)
+  bot_stop_slippage_pct: 0.5  # exit_mode bot: a stop is acted on at the next run, assumed this much lower

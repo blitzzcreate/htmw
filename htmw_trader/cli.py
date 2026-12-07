@@ -107,8 +107,41 @@ def cmd_backtest(cfg, a):
                          **({"data_dir": a.csv_dir} if a.csv_dir else {}))
     start, end = dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end)
     daily = prov.daily(symbols_needed(cfg), start=start - dt.timedelta(days=60), end=end)
-    res = run_backtest(cfg, contest(cfg, a.contest), daily, start, end, a.out)
+    c = contest(cfg, a.contest)
+    if a.grid:
+        return _grid(cfg, c, daily, start, end, a.grid)
+    res = run_backtest(cfg, c, daily, start, end, a.out)
     _summary((Path(a.out) / "summary.md").read_text())
+    if a.by_symbol:
+        rows = sorted(res["by_symbol"].items(), key=lambda kv: kv[1][1])
+        _summary("\n".join(["### By symbol", "", "| Symbol | Trades | Win % | P&L |", "|---|---|---|---|"] +
+                           [f"| {s} | {n} | {w / n * 100:.0f} | {p:+,.0f} |" for s, (n, p, w) in rows]))
+    return 0
+
+
+def _grid(cfg, c, daily, start, end, spec: str) -> int:
+    """Backtest every combination of `key=v1,v2;key2=v3,v4` and print one row per combination."""
+    import copy
+    import itertools
+    from .backtest import run_backtest
+    from .config import contest as contest_of
+    axes = []
+    for part in filter(None, (x.strip() for x in spec.split(";"))):
+        k, _, vals = part.partition("=")
+        axes.append([f"{k.strip()}={v.strip()}" for v in vals.split(",")])
+    rows = []
+    for combo in itertools.product(*axes):
+        cc = copy.deepcopy(cfg)
+        for kv in combo:
+            apply_override(cc, kv)
+        s = run_backtest(cc, contest_of(cc, c["key"]), daily, start, end)["stats"]
+        rows.append((s["total_return_pct"], combo, s))
+    rows.sort(key=lambda r: -r[0])
+    out = [f"### Grid {start} to {end} ({c['key']})", "",
+           "| Settings | Return % | Max DD % | Trades | Win % | Profit factor |", "|---|---|---|---|---|---|"]
+    out += [f"| {' '.join(kv.split('.')[-1] for kv in combo)} | {r:+.2f} | {s['max_drawdown_pct']} | {s['trades']} "
+            f"| {s['win_rate_pct']} | {s['profit_factor']} |" for r, combo, s in rows]
+    _summary("\n".join(out))
     return 0
 
 
@@ -175,6 +208,13 @@ def apply_override(cfg: dict, kv: str):
     if last not in node:
         raise SystemExit(f"unknown config key {key!r}")
     node[last] = yaml.safe_load(val)
+    # a contest's own override of the same setting would win over this one: set it there too
+    for c in cfg.get("contests", []):
+        ov = c.get("overrides") or {}
+        for k in path:
+            ov = ov.get(k) if isinstance(ov, dict) else None
+        if isinstance(ov, dict) and last in ov:
+            ov[last] = node[last]
 
 
 def cmd_summary(cfg, a):
@@ -224,6 +264,8 @@ def main(argv=None) -> int:
     b.add_argument("--provider", default="yfinance", choices=["yfinance", "csv"])
     b.add_argument("--csv-dir")
     b.add_argument("--out", default=str(ROOT / "reports" / "backtest"))
+    b.add_argument("--grid", default="", help='e.g. "exits.target_pct=3,4,5;exits.stop_pct=2,3"')
+    b.add_argument("--by-symbol", action="store_true", help="also list P&L per symbol")
 
     d = sub.add_parser("diagnose", help="log in to HTMW and dump page structure")
     d.add_argument("--contest", default="all")
