@@ -6,3 +6,4 @@ debug/
 botstate/
 reports/local/
 .pytest_cache/
+reports/simulation/

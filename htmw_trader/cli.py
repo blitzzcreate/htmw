@@ -177,6 +177,21 @@ def apply_override(cfg: dict, kv: str):
     node[last] = yaml.safe_load(val)
 
 
+def cmd_summary(cfg, a):
+    from . import daily_summary
+    day = dt.date.fromisoformat(a.day) if a.day else dt.datetime.now(ET).date()
+    out = daily_summary.build(cfg, a.reports_dir, a.state_dir, day)
+    if out is None:
+        print(f"no report for {day} (not a trading day, or the bot did not run) — nothing to send")
+        return 0
+    subject, body = out
+    print(subject, body, sep="\n\n")
+    if a.send:
+        daily_summary.send(subject, body)
+        print("\nemail sent")
+    return 0
+
+
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     p = argparse.ArgumentParser(prog="htmw_trader")
@@ -214,11 +229,17 @@ def main(argv=None) -> int:
     d.add_argument("--contest", default="all")
     d.add_argument("--debug-dir", default=str(ROOT / "debug"))
 
+    sm = sub.add_parser("summary", help="today's trades per contest, optionally emailed")
+    sm.add_argument("--reports-dir", default="botstate/reports")
+    sm.add_argument("--state-dir", default="botstate/state")
+    sm.add_argument("--day", default=None, help="YYYY-MM-DD (default: today in New York)")
+    sm.add_argument("--send", action="store_true", help="email it (EMAIL_USERNAME / EMAIL_APP_PASSWORD / EMAIL_TO)")
+
     a = p.parse_args(argv)
     cfg = load_config(a.config)
     for kv in a.set:
         apply_override(cfg, kv)
-    return {"scan": cmd_scan, "news": cmd_news, "trade": cmd_trade, "backtest": cmd_backtest, "diagnose": cmd_diagnose}[a.cmd](cfg, a)
+    return {"summary": cmd_summary, "scan": cmd_scan, "news": cmd_news, "trade": cmd_trade, "backtest": cmd_backtest, "diagnose": cmd_diagnose}[a.cmd](cfg, a)
 
 
 if __name__ == "__main__":

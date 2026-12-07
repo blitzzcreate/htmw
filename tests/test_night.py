@@ -46,6 +46,8 @@ def test_gate_reads_the_config_flag():
 def test_gate_windows():
     assert gate.in_window(at(2026, 12, 15, 10), night=False)
     assert not gate.in_window(at(2026, 12, 15, 22), night=False)
+    assert gate.in_window(at(2026, 12, 15, 16, 9), night=False)        # after-close run (late GitHub start)
+    assert not gate.in_window(at(2026, 12, 15, 16, 25), night=False)
     assert gate.in_window(at(2026, 12, 15, 22), night=True)            # Tue overnight
     assert gate.in_window(at(2026, 12, 15, 5), night=True)             # pre-market
     assert not gate.in_window(at(2026, 12, 15, 20, 30), night=True)    # daily break

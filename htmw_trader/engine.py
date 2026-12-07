@@ -4,6 +4,8 @@ from __future__ import annotations
 import datetime as dt
 import logging
 
+import pandas as pd
+
 from . import news
 from .broker.base import Account, Broker, Order
 from .config import parse_hhmm
@@ -41,7 +43,8 @@ class Engine:
         return self.cfg["execution"].get("night", {})
 
     def order(self, o: Order) -> bool:
-        if self.st.data["orders_placed"] >= self.contest.get("max_trades", 10**9) - 5:
+        # the contest limit counts executed trades (fills), not orders that were later cancelled
+        if self.st.data.get("trades_filled", 0) >= self.contest.get("max_trades", 10**9) - 5:
             self.act(f"SKIPPED {o.side} {o.symbol}: contest trade limit reached")
             return False
         if o.type == "market" and self.session != REGULAR and self.prices.get(o.symbol):
@@ -91,6 +94,7 @@ class Engine:
         if self.news is not None and self.news.enabled:
             self.market_view = self.news.market()
         self.reconcile(acct, orders)
+        self.record_fills()
         if self.can_trade() and self.cfg["execution"].get("adopt_existing"):
             self.adopt(acct, orders)
         if self.can_trade():
@@ -101,6 +105,67 @@ class Engine:
         if not self.can_trade():
             self.act(f"market session is '{self.session}': no HTMW fills now — monitoring only")
         return self.render(acct, cands, plans)
+
+    def record_fills(self):
+        """Report orders HTMW executed (target/stop legs, entries, your own trades): what was bought or
+        sold, at what price, and for sales the profit against the buy price. Each fill is reported once,
+        including fills after the last run of a day (reported the next run, with their day)."""
+        try:
+            fills = self.broker.filled_orders()
+        except Exception as e:  # noqa: BLE001 - reporting must never stop trading
+            log.warning("could not read filled orders: %s", e)
+            return
+        first_time = "seen_fills" not in self.st.data
+        seen = self.st.data.setdefault("seen_fills", [])
+        fee = self.contest.get("commission", 0.0)
+        since = self.cal.prev_trading_day(self.today)
+        dated = [(pd.to_datetime(f.when, errors="coerce"), f) for f in fills]
+        for when, f in sorted((x for x in dated if not pd.isna(x[0])), key=lambda x: x[0]):   # oldest first
+            if f.key in seen:
+                continue
+            if when.date() < since or (first_time and when.date() < self.now.date()):
+                if not self.dry:
+                    seen.append(f.key)                 # older history: don't report, don't count
+                continue
+            if not self.dry:
+                self.st.data["trades_filled"] = self.st.data.get("trades_filled", 0) + 1
+            day = "" if when.date() == self.now.date() else f"{when:%a} "
+            t = f" at {day}{when:%H:%M}" if when.hour or when.minute else (f" on {day.strip()}" if day else "")
+            if f.side == "sell":
+                rec = self.record_of(f.symbol)
+                entry = rec.get("entry_price")
+                pnl = f" (bought @ {entry:.2f}, P&L {(f.price - entry) * f.qty - fee:+,.2f}, " \
+                      f"{(f.price / entry - 1) * 100:+.1f}%)" if entry else ""
+                why = self.sale_reason(rec, f.price)
+                self.act(f"sold: {f.qty} {f.symbol} @ {f.price:.2f}{t}{pnl}{' — ' + why if why else ''}")
+            else:
+                self.act(f"bought: {f.qty} {f.symbol} @ {f.price:.2f}{t}")
+            if not self.dry:
+                seen.append(f.key)
+        del seen[:-500]
+
+    def record_of(self, sym: str) -> dict:
+        """The bot's record of a position: open, or the most recently closed one."""
+        p = self.st.positions.get(sym)
+        if p is None:
+            p = next((h for h in reversed(self.st.data["history"]) if h.get("symbol", "") == sym), None)
+        return p or {}
+
+    def entry_price_of(self, sym: str) -> float | None:
+        return self.record_of(sym).get("entry_price") or None
+
+    @staticmethod
+    def sale_reason(rec: dict, price: float) -> str:
+        """Why a position was sold: the bot's own reason (time stop, event, news), else which exit leg."""
+        if rec.get("status_reason"):
+            return rec["status_reason"]
+        if rec.get("target") and price >= rec["target"] * 0.995:
+            return "target hit"
+        if rec.get("stop") and price <= rec["stop"] * 1.005:
+            return "stop hit"
+        if rec.get("status") == "closing" or rec.get("exit_reason"):
+            return "rest of the position after an exit order filled"
+        return "sold outside the bot" if not rec else ""
 
     def reconcile(self, acct: Account, orders: list[Order]):
         held = acct.positions
@@ -316,7 +381,7 @@ class Engine:
                  "",
                  f"Equity **${acct.equity:,.2f}** · cash ${acct.cash:,.2f} · exposure ${acct.exposure:,.0f} "
                  f"({acct.exposure / acct.equity * 100 if acct.equity else 0:.0f}% of equity, cap "
-                 f"{self.cfg['sizing']['max_total_exposure_pct'] * 100:.0f}%) · orders placed {self.st.data['orders_placed']}"
+                 f"{self.cfg['sizing']['max_total_exposure_pct'] * 100:.0f}%) · trades {self.st.data.get('trades_filled', 0)}"
                  f"/{c.get('max_trades')}", ""]
         if self.st.positions:
             lines += ["**Bot positions**", "", "| Symbol | Status | Shares | Entry | Target | Stop | Time stop |",

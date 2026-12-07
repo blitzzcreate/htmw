@@ -24,6 +24,21 @@ class Order:
 
 
 @dataclass
+class Fill:
+    """An executed order from the broker's order history."""
+    symbol: str
+    side: str          # buy | sell
+    qty: int
+    price: float
+    when: str = ""     # as the broker shows it, e.g. "12/7/2026 10:25:13 AM"
+    id: str = ""
+
+    @property
+    def key(self) -> str:
+        return self.id or f"{self.when}|{self.symbol}|{self.side}|{self.qty}|{self.price}"
+
+
+@dataclass
 class Account:
     equity: float
     cash: float
@@ -48,3 +63,7 @@ class Broker(ABC):
 
     @abstractmethod
     def cancel_orders(self, symbol: str) -> int: ...
+
+    def filled_orders(self) -> list[Fill]:
+        """Recently executed orders (most brokers here: from the order history page)."""
+        return []
