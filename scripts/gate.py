@@ -19,6 +19,19 @@ def night_enabled(path: Path = Path(__file__).resolve().parent.parent / "config"
         return False
 
 
+def strategy(path: Path = Path(__file__).resolve().parent.parent / "config" / "config.yaml") -> str:
+    try:
+        m = re.search(r"^strategy:\s*(\w+)", path.read_text(), re.M)
+        return m.group(1) if m else "swing"
+    except OSError:
+        return "swing"
+
+
+def daytrade_window(now: dt.datetime) -> bool:
+    """Day trading: from 8:40 (picks before the open) until just after the 4pm close, weekdays."""
+    return now.weekday() < 5 and dt.time(8, 40) <= now.time() < dt.time(16, 5)
+
+
 def in_window(now: dt.datetime, night: bool) -> bool:
     t, wd = now.time(), now.weekday()          # Mon=0 .. Sun=6
     if not night:
@@ -33,6 +46,12 @@ def in_window(now: dt.datetime, night: bool) -> bool:
 
 
 if __name__ == "__main__":
+    import sys
     now = dt.datetime.now(ZoneInfo("America/New_York"))
     manual = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
-    print(f"run={'true' if manual or in_window(now, night_enabled()) else 'false'}")
+    which = sys.argv[1] if len(sys.argv) > 1 else "trade"
+    if which == "daytrade":
+        ok = strategy() == "day" and (manual or daytrade_window(now))
+    else:   # the 20-minute swing engine; in day mode the daytrade workflow does the trading
+        ok = manual or (strategy() != "day" and in_window(now, night_enabled()))
+    print(f"run={'true' if ok else 'false'}")

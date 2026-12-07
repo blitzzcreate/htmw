@@ -62,8 +62,10 @@ def cmd_scan(cfg, a):
 def cmd_trade(cfg, a):
     from .broker.paper import PaperBroker
     from .data import make_provider
+    from .daytrade import DayTrader
     from .engine import Engine
     from .state import State
+    Eng = DayTrader if cfg.get("strategy") == "day" else Engine
     cal, now, prov = Calendar.from_config(cfg), _now(a.now), make_provider(cfg)
     mode = a.mode
     if not cal.is_trading_day(now.date()) and mode != "paper":
@@ -81,14 +83,14 @@ def cmd_trade(cfg, a):
                 prices = {s: float(df["close"].iloc[-1]) for s, df in intra.items() if len(df)}
                 broker = PaperBroker(state_dir / "paper" / f"{c['key']}-broker.json", prices,
                                      commission=c.get("commission", 0))
-                _summary(Engine(cfg, c, broker, prov, st, now, newsdesk=desk).run())
+                _summary(Eng(cfg, c, broker, prov, st, now, newsdesk=desk).run())
             else:
                 from .broker.htmw import HTMWBroker
                 user, pw = os.environ.get("HTMW_USERNAME"), os.environ.get("HTMW_PASSWORD")
                 if not user or not pw:
                     raise SystemExit("HTMW_USERNAME / HTMW_PASSWORD are not set")
                 with HTMWBroker(user, pw, c["name"], dry_run=(mode != "live"), debug_dir=a.debug_dir) as b:
-                    _summary(Engine(cfg, c, b, prov, st, now, newsdesk=desk).run())
+                    _summary(Eng(cfg, c, b, prov, st, now, newsdesk=desk).run())
             st.save()
         except Exception as e:  # noqa: BLE001
             # keep what the run already did (positions taken over, orders placed), so the next run doesn't redo it
@@ -111,11 +113,14 @@ def cmd_backtest(cfg, a):
     prov = make_provider({**cfg, "data": {**cfg["data"], "provider": a.provider}},
                          **({"data_dir": a.csv_dir} if a.csv_dir else {}))
     start, end = dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end)
-    daily = prov.daily(symbols_needed(cfg), start=start - dt.timedelta(days=60), end=end)
+    daily = prov.daily(symbols_needed(cfg), start=start - dt.timedelta(days=180), end=end)
     c = contest(cfg, a.contest)
+    hourly = None
+    if cfg.get("strategy") == "day" or "strategy=day" in (a.grid or ""):
+        hourly = _hourly(prov, cfg, start)
     if a.grid:
-        return _grid(cfg, c, daily, start, end, a.grid)
-    res = run_backtest(cfg, c, daily, start, end, a.out)
+        return _grid(cfg, c, daily, start, end, a.grid, hourly)
+    res = _run_bt(cfg, c, daily, start, end, hourly, a.out)
     _summary((Path(a.out) / "summary.md").read_text())
     if a.by_symbol:
         rows = sorted(res["by_symbol"].items(), key=lambda kv: kv[1][1])
@@ -124,7 +129,26 @@ def cmd_backtest(cfg, a):
     return 0
 
 
-def _grid(cfg, c, daily, start, end, spec: str) -> int:
+def _hourly(prov, cfg, start):
+    """Hourly bars for the day-trading backtest (Yahoo keeps about 2 years of them)."""
+    if (dt.date.today() - start).days > 725:
+        return None
+    try:
+        return prov.intraday(list(cfg["universe"]["symbols"]), days=729, interval="60m")
+    except Exception as e:  # noqa: BLE001
+        log.warning("no hourly bars (%s): day trades are simulated on daily bars", e)
+        return None
+
+
+def _run_bt(cfg, c, daily, start, end, hourly=None, out=None):
+    from .backtest import run_backtest
+    if cfg.get("strategy") == "day":
+        from .daytrade import run_daytrade_backtest
+        return run_daytrade_backtest(cfg, c, daily, start, end, hourly, out)
+    return run_backtest(cfg, c, daily, start, end, out)
+
+
+def _grid(cfg, c, daily, start, end, spec: str, hourly=None) -> int:
     """Backtest every combination of `key=v1,v2;key2=v3,v4` and print one row per combination."""
     import copy
     import itertools
@@ -139,7 +163,7 @@ def _grid(cfg, c, daily, start, end, spec: str) -> int:
         cc = copy.deepcopy(cfg)
         for kv in combo:
             apply_override(cc, kv)
-        s = run_backtest(cc, contest_of(cc, c["key"]), daily, start, end)["stats"]
+        s = _run_bt(cc, contest_of(cc, c["key"]), daily, start, end, hourly)["stats"]
         rows.append((s["total_return_pct"], combo, s))
     rows.sort(key=lambda r: -r[0])
     out = [f"### Grid {start} to {end} ({c['key']})", "",
@@ -237,6 +261,74 @@ def cmd_summary(cfg, a):
     return 0
 
 
+def cmd_daytrade_loop(cfg, a):
+    """Run day-trading passes every `daytrade.poll_seconds` (both contests, browsers kept open) until
+    `--minutes` have passed or the session is over. GitHub runs this in back-to-back chunks."""
+    import contextlib
+    import time
+
+    from .data import make_provider
+    from .daytrade import DayTrader
+    from .state import State
+    cal, prov = Calendar.from_config(cfg), make_provider(cfg)
+    state_dir = Path(a.state_dir)
+    desk = _newsdesk(cfg, state_dir, off=a.no_news)
+    start = now_et()
+    if not cal.is_trading_day(start.date()):
+        _summary(f"{start:%Y-%m-%d} is not a trading day — nothing to do.")
+        return 0
+    stop_at = min(start + dt.timedelta(minutes=a.minutes),
+                  cal.regular_close_dt(start.date()) + dt.timedelta(minutes=a.after_close_minutes))
+    poll = cfg["daytrade"].get("poll_seconds", 60)
+    user, pw = os.environ.get("HTMW_USERNAME"), os.environ.get("HTMW_PASSWORD")
+    if a.mode != "paper" and (not user or not pw):
+        raise SystemExit("HTMW_USERNAME / HTMW_PASSWORD are not set")
+    from .broker.htmw import HTMWBroker
+    contests = _contests(cfg, a.contest)
+    brokers: dict = {}
+    stack = contextlib.ExitStack()
+    rc, n = 0, 0
+    last_report: dict[str, float] = {}
+    try:
+        while True:
+            now = now_et()
+            final = now >= stop_at
+            for c in contests:
+                st = State.load(state_dir, c["key"])
+                try:
+                    if c["key"] not in brokers:
+                        brokers[c["key"]] = stack.enter_context(
+                            HTMWBroker(user, pw, c["name"], dry_run=(a.mode != "live"), debug_dir=a.debug_dir))
+                    eng = DayTrader(cfg, c, brokers[c["key"]], prov, st, now, newsdesk=desk)
+                    out = eng.run()
+                    st.save()
+                    # the report gets a block when something happened, every 30 minutes, and at the start/end
+                    if eng.actions or n == 0 or final or time.time() - last_report.get(c["key"], 0) > 1800:
+                        _summary(out)
+                        last_report[c["key"]] = time.time()
+                except Exception as e:  # noqa: BLE001
+                    with contextlib.suppress(Exception):
+                        st.save()
+                    log.exception("contest %s pass failed", c["key"])
+                    _summary(f"## {c['name']}\n_{now:%Y-%m-%d %H:%M} ET_\n\n**ERROR:** {e}\n")
+                    rc = 1
+                    b = brokers.pop(c["key"], None)      # start a fresh browser next pass
+                    if b is not None:
+                        with contextlib.suppress(Exception):
+                            b.__exit__(None, None, None)
+            if desk:
+                desk.save()
+            n += 1
+            if final:
+                break
+            # pre-open: picks need doing once; check every 5 minutes. Session: every `poll` seconds.
+            nxt = poll if now >= cal.regular_open_dt(now.date()) - dt.timedelta(minutes=2) else 300
+            time.sleep(max(5, min(nxt, (stop_at - now_et()).total_seconds())))
+    finally:
+        stack.close()
+    return rc
+
+
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     p = argparse.ArgumentParser(prog="htmw_trader")
@@ -262,6 +354,15 @@ def main(argv=None) -> int:
     t.add_argument("--debug-dir", default=str(ROOT / "debug"))
     t.add_argument("--no-news", action="store_true", help="skip the online news check")
 
+    dl = sub.add_parser("daytrade-loop", help="day trading: run passes every minute for a while")
+    dl.add_argument("--mode", choices=["dry-run", "live"], default="dry-run")
+    dl.add_argument("--contest", default="all")
+    dl.add_argument("--minutes", type=float, default=200, help="stop after this long (GitHub runs chunks)")
+    dl.add_argument("--after-close-minutes", type=float, default=6)
+    dl.add_argument("--state-dir", default=str(ROOT / "botstate" / "state"))
+    dl.add_argument("--debug-dir", default=str(ROOT / "debug"))
+    dl.add_argument("--no-news", action="store_true")
+
     b = sub.add_parser("backtest", help="daily-bar backtest vs SPY")
     b.add_argument("--start", required=True)
     b.add_argument("--end", default=str(dt.date.today()))
@@ -286,7 +387,7 @@ def main(argv=None) -> int:
     cfg = load_config(a.config)
     for kv in a.set:
         apply_override(cfg, kv)
-    return {"summary": cmd_summary, "scan": cmd_scan, "news": cmd_news, "trade": cmd_trade, "backtest": cmd_backtest, "diagnose": cmd_diagnose}[a.cmd](cfg, a)
+    return {"summary": cmd_summary, "scan": cmd_scan, "news": cmd_news, "trade": cmd_trade, "daytrade-loop": cmd_daytrade_loop, "backtest": cmd_backtest, "diagnose": cmd_diagnose}[a.cmd](cfg, a)
 
 
 if __name__ == "__main__":

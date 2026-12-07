@@ -13,7 +13,7 @@ from email.message import EmailMessage
 from pathlib import Path
 
 # actions worth reporting; everything else ("no new entries", "monitoring only", ...) is noise
-KEEP = re.compile(r"^(sold:|bought:|placed|FAILED|exit |entry filled|entry for|taking over|second half|second-half|"
+KEEP = re.compile(r"^(sold:|bought:|placed|picks for today|passed on|no trades today|buying|selling|FAILED|exit |entry filled|entry for|taking over|second half|second-half|"
                   r"\S+ closed|SKIPPED|cancelled)", re.I)
 HEAD = re.compile(r"^## (.+)$")
 WHEN = re.compile(r"^_(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) ET")

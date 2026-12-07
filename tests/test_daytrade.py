@@ -1,0 +1,188 @@
+"""Day trading: picks before the open, buys at the open, target/stop, flat by the close."""
+import datetime as dt
+
+import pandas as pd
+import pytest
+
+from htmw_trader.broker.paper import PaperBroker
+from htmw_trader.config import contest
+from htmw_trader.daytrade import DayTrader, levels, rank_picks, run_daytrade_backtest
+from htmw_trader.sessions import ET
+from htmw_trader.state import State
+
+from .conftest import make_daily, make_intraday
+from .test_engine import FakeProvider
+
+DAY = dt.date(2026, 12, 15)        # Tuesday
+
+
+def at(hh, mm, day=DAY):
+    return dt.datetime.combine(day, dt.time(hh, mm), tzinfo=ET)
+
+
+@pytest.fixture
+def dcfg(cfg):
+    cfg["strategy"] = "day"
+    cfg["universe"].update(symbols=["NVDA", "AMD", "MSFT"], etfs=[], market_symbol="SPY",
+                           sectors={"SMH": ["NVDA", "AMD"], "XLK": ["MSFT"]})
+    cfg["news"]["enabled"] = False
+    return cfg
+
+
+def _dip(df, pct):
+    df = df.copy()
+    df.iloc[-1, df.columns.get_loc("close")] = df["close"].iloc[-2] * (1 + pct / 100)
+    df.iloc[-1, df.columns.get_loc("low")] = df["close"].iloc[-1] * 0.995
+    return df
+
+
+@pytest.fixture
+def mkt(dcfg, cal):
+    """Monday: NVDA -4% with chips -2.5%; AMD -1% (no dip); MSFT flat. Tuesday's bars from 9:30."""
+    prev = cal.prev_trading_day(DAY)
+    daily = {s: make_daily(cal, prev, seed=i) for i, s in enumerate(["NVDA", "AMD", "MSFT", "SPY", "SMH", "XLK"])}
+    daily["NVDA"] = _dip(daily["NVDA"], -4.0)
+    daily["AMD"] = _dip(daily["AMD"], -1.0)
+    daily["SMH"] = _dip(daily["SMH"], -2.5)
+    for s in ("MSFT", "SPY", "XLK"):
+        daily[s] = _dip(daily[s], 0.0)
+    intra = {s: make_intraday(DAY, float(df["close"].iloc[-1]), [1.0] * 24) for s, df in daily.items()}
+    return daily, intra
+
+
+def _pass(cfg, daily, intra, tmp_path, now, prices=None, broker_state=None):
+    prices = prices or {s: float(df["close"].iloc[-1]) for s, df in intra.items()}
+    intra = {s: df[df.index <= now] for s, df in intra.items()}
+    b = PaperBroker(tmp_path / "b.json", prices, commission=10)
+    st = State.load(tmp_path, "lwhs")
+    eng = DayTrader(cfg, contest(cfg, "lwhs"), b, FakeProvider(daily, intra), st, now)
+    out = eng.run()
+    st.save()
+    return out, st, b
+
+
+def test_rank_picks_wants_yesterdays_dip(dcfg, mkt, cal):
+    daily, _ = mkt
+    picks, why = rank_picks(dcfg, contest(dcfg, "lwhs"), daily, cal.prev_trading_day(DAY))
+    assert [p.symbol for p in picks] == ["NVDA"]
+    assert picks[0].market_driven and picks[0].dip_pct == pytest.approx(-4.0, abs=0.01)
+    assert why["AMD"] == "no dip"
+
+
+def test_levels_scale_with_volatility(dcfg):
+    dc = dcfg["daytrade"]
+    assert levels(dc, 1.0) == (dc["min_target_pct"], dc["min_stop_pct"])        # calm stock: floors
+    assert levels(dc, 20.0) == (dc["max_target_pct"], dc["max_stop_pct"])       # wild stock: caps
+    t, s = levels(dc, 4.0)
+    assert t > s                                                                  # target wider than the stop
+
+
+def test_full_day_target(dcfg, mkt, tmp_path):
+    daily, intra = mkt
+    # before the open: picks only, no orders
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(8, 30))
+    assert "picks for today: NVDA" in out and not b.open_orders() and not b.account().positions
+    # at the open: buys a large position (88% of equity / 1 pick, capped at $25K and 25% of equity)
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 31))
+    assert "buying NVDA" in out
+    pos = b.account().positions["NVDA"]
+    assert 24_000 <= pos.shares * pos.avg_cost <= 25_000
+    # next pass: the fill is seen and a limit sell rests at the target
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 33))
+    p = st.positions["NVDA"]
+    assert p["status"] == "open" and p["target"] > p["entry_price"] > p["stop"]
+    legs = b.open_orders()
+    assert [(o.type, o.qty, o.price) for o in legs] == [("limit", pos.shares, p["target"])]
+    # price reaches the target: HTMW fills the limit, the bot books it
+    prices = {s: float(df["close"].iloc[-1]) for s, df in intra.items()} | {"NVDA": p["target"] + 0.05}
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(10, 15), prices)
+    assert "NVDA" not in b.account().positions and "NVDA" not in st.positions
+    assert st.data["history"][-1]["exit_reason"] == "target hit"
+    # a later pass doesn't buy NVDA again
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(10, 35))
+    assert "buying" not in out
+
+
+def test_stop_and_close_out(dcfg, mkt, tmp_path):
+    daily, intra = mkt
+    _pass(dcfg, daily, intra, tmp_path, at(8, 30))
+    _pass(dcfg, daily, intra, tmp_path, at(9, 31))
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 33))
+    p = st.positions["NVDA"]
+    base = {s: float(df["close"].iloc[-1]) for s, df in intra.items()}
+    # slips below the stop: the bot cancels the target and sells at market
+    low = dict(base, NVDA=p["stop"] - 0.1)
+    intra_low = dict(intra)
+    nv = intra["NVDA"].copy()
+    nv["close"] = p["stop"] - 0.1
+    intra_low["NVDA"] = nv
+    out, st, b = _pass(dcfg, daily, intra_low, tmp_path, at(11, 0), low)
+    assert "stop hit" in out and "NVDA" not in b.account().positions
+    out, st, b = _pass(dcfg, daily, intra_low, tmp_path, at(11, 20), low)
+    assert "NVDA" not in st.positions and "stop hit" in st.data["history"][-1]["exit_reason"]
+
+
+def test_everything_sold_before_the_close(dcfg, mkt, tmp_path):
+    import json
+    daily, intra = mkt
+    prices = {s: float(df["close"].iloc[-1]) for s, df in intra.items()}
+    # something bought by hand earlier, plus the day's pick
+    (tmp_path / "b.json").write_text(json.dumps({
+        "cash": 90000, "positions": {"MSFT": {"shares": 20, "avg_cost": prices["MSFT"]}}, "orders": [], "next_id": 1}))
+    _pass(dcfg, daily, intra, tmp_path, at(8, 30), prices)
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 31), prices)
+    assert "selling MSFT" in out and "MSFT" not in b.account().positions      # not today's day trade
+    assert "NVDA" in b.account().positions
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(15, 50), prices)
+    assert "end of day" in out
+    assert not b.account().positions and not b.open_orders()
+    # after the close: no orders at all
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(16, 10), prices)
+    assert "placed" not in out
+
+
+def test_shaky_open_waits_for_a_bounce(dcfg, mkt, tmp_path):
+    daily, intra = mkt
+    pc = float(daily["NVDA"]["close"].iloc[-1])
+    # opens 2% lower, keeps sliding to -3%, then higher lows from 9:55
+    intra = dict(intra, NVDA=make_intraday(DAY, pc, [0.98, 0.975, 0.972, 0.97, 0.971, 0.972, 0.974, 0.976,
+                                                    0.978, 0.981, 0.983, 0.985]))
+    _pass(dcfg, daily, intra, tmp_path, at(8, 30))
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 31), {"NVDA": pc * 0.98})
+    assert "buying" not in out and st.data["day"]["picks"][0]["when"] == "wait"
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 46), {"NVDA": pc * 0.97})
+    assert "buying" not in out                                        # still falling
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(10, 22), {"NVDA": pc * 0.983})
+    assert "buying NVDA" in out and "higher low" in out
+
+
+def test_no_picks_without_a_dip(dcfg, mkt, tmp_path):
+    daily, intra = mkt
+    daily = dict(daily, NVDA=_dip(daily["NVDA"], 0.5))
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(8, 30))
+    assert "no trades today" in out
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 31))
+    assert "buying" not in out and not b.account().positions
+
+
+def test_backtest_runs_on_daily_and_hourly_bars(dcfg, cal):
+    import numpy as np
+    days = []
+    d = dt.date(2026, 6, 1)
+    while len(days) < 120:
+        if cal.is_trading_day(d):
+            days.append(d)
+        d += dt.timedelta(days=1)
+    rng = np.random.default_rng(3)
+    daily = {}
+    for s in ["NVDA", "AMD", "MSFT", "SPY", "SMH", "XLK"]:
+        c = 100 * np.cumprod(1 + rng.normal(0, 0.02, len(days)))
+        o = np.r_[c[0], c[:-1]] * (1 + rng.normal(0, 0.003, len(days)))
+        daily[s] = pd.DataFrame({"open": o, "high": np.maximum(o, c) * 1.01, "low": np.minimum(o, c) * 0.99,
+                                 "close": c, "volume": 5e6}, index=days)
+    res = run_daytrade_backtest(dcfg, contest(dcfg, "lwhs"), daily, days[30], days[-1])
+    s = res["stats"]
+    assert s["trades"] > 0 and set(s["exits"]) <= {"target", "stop", "close"}
+    assert s["commissions"] == s["trades"] * 20
+    # every trade is opened and closed the same day
+    assert all(t["day"] in days for t in res["trades"])

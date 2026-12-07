@@ -1,5 +1,49 @@
 # Short-term buy-the-dip engine — every threshold lives here.
 
+# Which strategy the bot runs: "day" (pick yesterday's dips before the open, buy at the open, sell the same day,
+# nothing overnight) or "swing" (the older buy-the-dip engine that holds up to 3 days).
+strategy: day
+
+daytrade:
+  picks: 4                    # stocks bought each morning (3-4)
+  min_picks: 1                # fewer clean dips than this: no trades that day
+  max_per_stock_usd: 25000
+  invest_pct: 0.88            # of equity across the picks (4 x 22K on 100K; 3 picks: 25K each)
+  cash_reserve_pct: 0.02
+  min_position_usd: 2000
+  # what counts as a dip worth buying (the previous session's change)
+  min_dip_pct: 2.0
+  max_dip_pct: 7.0            # stock fell on its own: deeper than this is probably real news
+  max_dip_pct_with_market: 10.0
+  market_driven_pct: 1.0      # sector ETF or SPY down at least this much: the drop is "with the market"
+  market_driven_bonus: 0.5
+  etf_bonus: 0.3
+  trend_days: 0               # >0: skip stocks below their N-day average
+  trend_tolerance_pct: 0
+  history_days: 120
+  # exits: a few dollars or less, scaled by how much the stock usually moves in a day (ATR %)
+  target_atr_mult: 0.5
+  min_target_pct: 1.0
+  max_target_pct: 4.0
+  stop_atr_mult: 0.35
+  min_stop_pct: 0.75
+  max_stop_pct: 2.5
+  # timing (New York time)
+  pick_after: "08:00"         # pre-market prices and overnight news are in by then
+  wait_gap_pct: 1.5           # down this much more before/at the open: wait for a bounce instead of buying at the open
+  skip_premarket_drop_pct: 5.0   # down this much more today: skip it
+  wait_min_minutes: 15        # waiting picks: earliest buy is 15 minutes after the open
+  bounce_pct: 0.4             # ...and only once the price is this far off the day's low with a higher low
+  wait_until: "10:30"         # still falling then: skip it
+  buy_cutoff: "11:00"
+  flatten_minutes_before_close: 12   # sell everything from 15:48 (12:48 on early-close days)
+  sell_unmanaged: true        # positions the bot didn't buy today are sold too: cash every night
+  bar_interval: 1m
+  poll_seconds: 60
+  backtest:
+    entry_slippage_pct: 0.05
+    stop_slippage_pct: 0.1
+
 universe:
   # tech core + the names from the Day Trading log (incl. non-tech "swaps" for diversification)
   symbols: [SPY, QQQ, IWM, NVDA, MU, AMD, AVGO, QCOM, AMAT, LRCX, INTC,
