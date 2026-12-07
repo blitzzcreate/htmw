@@ -201,7 +201,11 @@ class DayTrader(Engine):
                 log.warning("market news failed: %s", e)
         self.reconcile_day(acct)
         self.record_fills()
-        if not day["picked"] and self.at(self.dc["pick_after"]) <= self.now < self.at(self.dc["buy_cutoff"]):
+        start_now = self.dc.get("pick_from", "previous") == "today"
+        cutoff = self.dc["start_now_cutoff"] if start_now else self.dc["buy_cutoff"]
+        if start_now and day["picked"] and not any(r["status"] in ("pending", "bought") for r in day["picks"]):
+            day["picked"] = False            # a mid-day start replaces a morning with no trades
+        if not day["picked"] and self.at(self.dc["pick_after"]) <= self.now < self.at(cutoff):
             self.make_picks(acct)
         if self.open_dt <= self.now < self.flatten_dt:
             self.sell_leftovers(acct)              # first, so their cash is free for today's buys
@@ -223,7 +227,12 @@ class DayTrader(Engine):
         dc = self.dc
         universe = list(self.cfg["universe"]["symbols"]) + reference_symbols(self.cfg)
         daily = self.provider.daily(sorted(set(universe)), days=dc.get("history_days", 120))
-        last = self.cal.prev_trading_day(self.today)
+        intraday = dc.get("pick_from", "previous") == "today"
+        # "today": a mid-day start - rank today's drops so far (today's partial daily bar) and buy each one only
+        # after it bounces; the buy window for those picks is stored with the day so later runs keep it
+        last = self.today if intraday else self.cal.prev_trading_day(self.today)
+        if intraday:
+            self.day.update(buy_cutoff=dc["start_now_cutoff"], wait_until=dc["start_now_cutoff"])
         cands, _ = rank_picks(self.cfg, self.contest, daily, last)
         self.load_prices([p.symbol for p in cands[: dc["picks"] * 3]])
         risk_off = bool(self.market_view and self.market_view.risk_off)
@@ -250,6 +259,8 @@ class DayTrader(Engine):
                 wait.append(f"down {gap:+.1f}% before the open")
             if risk_off:
                 wait.append("market news is risk-off")
+            if intraday:
+                wait.append(f"down {p.dip_pct:+.1f}% today: buy once it bounces")
             scored.append((score, p, wait))
         scored.sort(key=lambda x: -x[0])
         chosen = [asdict(p) | {"score": round(sc, 2), "status": "pending", "when": "wait" if wait else "open",
@@ -295,9 +306,10 @@ class DayTrader(Engine):
         cash = acct.cash
         for r in todo:
             sym = r["symbol"]
-            if self.now >= self.at(dc["buy_cutoff"]):
-                r.update(status="skipped", why=f"no good entry by {dc['buy_cutoff']}")
-                self.act(f"SKIPPED {sym}: no good entry by {dc['buy_cutoff']}")
+            cutoff = day.get("buy_cutoff", dc["buy_cutoff"])
+            if self.now >= self.at(cutoff):
+                r.update(status="skipped", why=f"no good entry by {cutoff}")
+                self.act(f"SKIPPED {sym}: no good entry by {cutoff}")
                 continue
             px = self.prices.get(sym)
             if not px or not len(self.today_regular(sym)):
@@ -310,9 +322,10 @@ class DayTrader(Engine):
                     continue
                 ok, why = self.bounced(sym)
                 if not ok:
-                    if self.now >= self.at(dc["wait_until"]):
-                        r.update(status="skipped", why=f"{why} at {dc['wait_until']}")
-                        self.act(f"SKIPPED {sym}: {why} at {dc['wait_until']}")
+                    until = day.get("wait_until", dc["wait_until"])
+                    if self.now >= self.at(until):
+                        r.update(status="skipped", why=f"{why} at {until}")
+                        self.act(f"SKIPPED {sym}: {why} at {until}")
                     continue
                 r["why"] += f" -> {why}"
             dollars = min(position_dollars(dc, self.contest, day["equity_at_open"], n),

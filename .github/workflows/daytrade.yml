@@ -18,6 +18,9 @@ on:
       minutes:
         description: "keep checking this long (0 = by the clock)"
         default: "0"
+      set:
+        description: "config overrides, space-separated (e.g. daytrade.pick_from=today to start mid-day)"
+        default: ""
 
 concurrency:
   group: daytrader
@@ -73,7 +76,8 @@ jobs:
           MINUTES: ${{ inputs.minutes || '0' }}
         run: |
           mkdir -p botstate/reports
-          python -m htmw_trader daytrade-loop --mode "$MODE" --minutes "$MINUTES" \
+          SETS=""; for kv in ${{ inputs.set }}; do SETS="$SETS --set $kv"; done
+          python -m htmw_trader $SETS daytrade-loop --mode "$MODE" --minutes "$MINUTES" \
             --state-dir botstate/state --debug-dir debug \
             | tee -a "botstate/reports/$(TZ=America/New_York date +%F)-$MODE.md"
 

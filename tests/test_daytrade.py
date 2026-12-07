@@ -250,3 +250,28 @@ def test_swing_leftovers_wait_for_the_sell_off(dcfg, mkt, tmp_path):
     assert "MSFT" in b.account().positions and "selling" not in out and st.positions["MSFT"]["status"] == "open"
     out, st, b = _pass(dcfg, daily, intra, tmp_path, at(15, 55), prices)
     assert "MSFT" not in b.account().positions and "end of day" in out
+
+
+def test_start_now_picks_todays_drops_and_buys_after_a_bounce(dcfg, mkt, tmp_path):
+    daily, intra = mkt
+    daily = dict(daily)
+    for s, chg in (("NVDA", -3.0), ("SMH", -2.0), ("AMD", 0.0), ("MSFT", 0.0), ("SPY", -0.5), ("XLK", 0.0)):
+        df = daily[s]
+        pc = float(df["close"].iloc[-1])
+        today = pd.DataFrame({"open": pc, "high": pc, "low": pc * (1 + chg / 100) * 0.995, "close": pc * (1 + chg / 100),
+                              "volume": 5e6}, index=[DAY])
+        daily[s] = pd.concat([df, today])
+    pc = float(daily["NVDA"]["close"].iloc[-2])
+    # slid to -3.5% by 13:15, then a higher low and a bounce
+    path = [0.99] * 40 + [0.975, 0.97, 0.965, 0.966, 0.969, 0.972]
+    intra = dict(intra, NVDA=make_intraday(DAY, pc, path))
+    dcfg["daytrade"]["pick_from"] = "today"
+    t0 = intra["NVDA"].index[-1]
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, t0 - dt.timedelta(minutes=10))
+    r = st.data["day"]["picks"][0]
+    assert r["symbol"] == "NVDA" and r["when"] == "wait" and "buy once it bounces" in r["why"]
+    assert "buying" not in out
+    # a later regular run (normal settings) still has until 15:00 for this pick
+    dcfg["daytrade"]["pick_from"] = "previous"
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, t0 + dt.timedelta(minutes=1), {"NVDA": pc * 0.972})
+    assert "buying NVDA" in out

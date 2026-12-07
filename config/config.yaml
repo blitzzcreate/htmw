@@ -38,6 +38,8 @@ daytrade:
   bounce_pct: 0.4             # ...and only once the price is this far off the day's low with a higher low
   wait_until: "10:00"         # still falling then: no bounce today, skip it
   buy_cutoff: "10:00"         # no new buys after 10:00
+  pick_from: previous         # "today" (one-off, e.g. --set daytrade.pick_from=today): start mid-day from today's drops
+  start_now_cutoff: "15:00"   # ...buying them after a bounce until then
   flatten_minutes_before_close: 5    # sell everything at 15:55 New York time (12:55 on early-close days)
   # when the bot watches every minute (otherwise it checks every 20 minutes)
   watch_open_from_minutes: 10       # from 9:20 (10 minutes before the open)...
