@@ -325,7 +325,7 @@ class DayTrader(Engine):
             if risk_off:
                 wait.append("market news is risk-off")
             if intraday:
-                wait = []           # mid-day start: buy now, then the usual checks every 20 minutes
+                wait = []           # mid-day start: buy now, then the usual checks every few minutes
             scored.append((score, p, wait))
         scored.sort(key=lambda x: -x[0])
         chosen = [asdict(p) | {"score": round(sc, 2), "status": "pending", "when": "wait" if wait else "open",

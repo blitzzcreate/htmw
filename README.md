@@ -87,7 +87,7 @@ Settings in `config/config.yaml` under `daytrade:`. Times are New York time.
 - **Exits:** a limit sell rests at HTMW at a small target (0.5 × the stock's average daily move, 1–4%).
   The bot sells at market if a stop is hit (0.35 × the average daily move, 0.75–2.5%). Target and stop
   come from the live yfinance price at the buy, because HTMW's own prices run about 15 minutes behind.
-- **Between 10:00 and 3:40:** one check every 20 minutes for the stops.
+- **Between 10:00 and 3:40:** one check every 5 minutes for the stops.
 - **3:40–4:02, checks every minute:** at **3:55** it cancels every order and sells every position,
   including ones it didn't buy. Nothing is held overnight. Anything that is somehow still held is sold at
   the next open.

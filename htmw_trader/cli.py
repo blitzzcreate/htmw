@@ -342,7 +342,7 @@ def cmd_daytrade_loop(cfg, a):
             n += 1
             if final:
                 break
-            # every minute in the watch windows (9:20-10:00, 3:40-4:02), otherwise every 20 minutes,
+            # every minute in the watch windows (9:20-10:00, 3:40-4:02), otherwise every check_minutes (5),
             # waking up for the start of the next window
             now = now_et()
             if watch_open[0] <= now < watch_open[1] or watch_close[0] <= now < watch_close[1]:

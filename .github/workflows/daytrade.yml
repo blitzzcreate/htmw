@@ -1,7 +1,7 @@
 name: daytrade
 # Day trading (config.yaml `strategy: day`). GitHub starts scheduled runs late or skips them (about one an hour
 # on 2026-12-07), so a run doesn't just check once: it keeps its own clock for up to 5.5 hours - a check every
-# 20 minutes, every minute in 9:20-10:00 (buys) and 3:40-4:02 (everything sold at 3:55), never past the close.
+# 5 minutes, every minute in 9:20-10:00 (buys) and 3:40-4:02 (everything sold at 3:55), never past the close.
 # The crons start from 8 am New York time so one is running before the 9:20 window; runs that fire while one
 # is going wait in line and take over when it ends.
 
