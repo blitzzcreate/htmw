@@ -1,27 +1,6 @@
 {
-  "positions": {
-    "CRWV": {
-      "symbol": "CRWV",
-      "status": "open",
-      "shares": 295,
-      "planned_shares": 295,
-      "add_shares": 0,
-      "limit_price": 45.540000915527344,
-      "ref_price": 45.540000915527344,
-      "entry_price": 45.540000915527344,
-      "target": 47.36,
-      "stop": 44.4,
-      "target_pct": 4.0,
-      "stop_pct": 2.5,
-      "entry_day": "2026-12-08",
-      "opened": "2026-12-08T09:30:10.470163-05:00",
-      "time_stop": "2026-12-08",
-      "day_trade": true,
-      "legs_placed": true,
-      "leg_shares": 295
-    }
-  },
-  "orders_placed": 30,
+  "positions": {},
+  "orders_placed": 31,
   "history": [
     {
       "symbol": "AMD",
@@ -299,6 +278,30 @@
       "closed": "2026-12-08T10:41:37.088303-05:00",
       "exit_reason": "stop hit (19.60 <= 19.78)",
       "exit_price": 19.559999465942383
+    },
+    {
+      "symbol": "CRWV",
+      "status": "closing",
+      "shares": 295,
+      "planned_shares": 295,
+      "add_shares": 0,
+      "limit_price": 45.540000915527344,
+      "ref_price": 45.540000915527344,
+      "entry_price": 45.540000915527344,
+      "target": 47.36,
+      "stop": 44.4,
+      "target_pct": 4.0,
+      "stop_pct": 2.5,
+      "entry_day": "2026-12-08",
+      "opened": "2026-12-08T09:30:10.470163-05:00",
+      "time_stop": "2026-12-08",
+      "day_trade": true,
+      "legs_placed": true,
+      "leg_shares": 295,
+      "status_reason": "end of day: nothing is held overnight",
+      "closed": "2026-12-08T15:56:55.199789-05:00",
+      "exit_reason": "end of day: nothing is held overnight",
+      "exit_price": 45.084999084472656
     }
   ],
   "seen_fills": [
