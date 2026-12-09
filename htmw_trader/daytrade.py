@@ -125,7 +125,8 @@ def rank_picks(cfg: dict, contest: dict, daily: dict, last_day: dt.date) -> tupl
         if close < min_price:
             why[sym] = f"price ${close:.2f} under ${min_price}"
             continue
-        if float(d["volume"].iloc[-20:].mean()) < u["min_avg_volume"]:
+        vol = float(d["volume"].iloc[-20:].mean())   # shares, or dollars for pricey stocks (AZO, MELI, ...)
+        if vol < u["min_avg_volume"] and vol * close < u.get("min_avg_dollar_volume", float("inf")):
             why[sym] = "low average volume"
             continue
         if chg > -dc["min_dip_pct"]:
