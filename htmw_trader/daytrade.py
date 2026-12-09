@@ -404,10 +404,14 @@ class DayTrader(Engine):
             dollars = min(alloc[day["picks"].index(r)],
                           cash - fee - day["equity_at_open"] * dc.get("cash_reserve_pct", 0.0))
             shares = math.floor(dollars / px)
-            if shares < 1 or shares * px < dc.get("min_position_usd", 1000):
-                r.update(status="skipped", why="not enough cash")
-                self.act(f"SKIPPED {sym}: not enough cash")
-                continue
+            room = cash - fee - day["equity_at_open"] * dc.get("cash_reserve_pct", 0.0)
+            if shares * px < dc.get("min_position_usd", 1000):
+                # the smallest size (6K) rounds down to a little under 6K in whole shares: round up instead
+                shares = math.ceil(dc.get("min_position_usd", 1000) / px)
+                if shares * px > room:
+                    r.update(status="skipped", why="not enough cash")
+                    self.act(f"SKIPPED {sym}: not enough cash (${room:,.0f} free)")
+                    continue
             self.act(f"buying {sym}: {shares} sh (~${shares * px:,.0f}) at {px:.2f}, {today:+.1f}% today — {r['why']}")
             if self.order(Order(sym, "buy", shares, "market", None, "day")):
                 cash -= shares * px + fee

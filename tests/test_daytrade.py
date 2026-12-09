@@ -313,3 +313,13 @@ def test_email_analysis(tmp_path):
     out = " ".join(analysis(tmp_path, "x", __import__("datetime").date(2026, 12, 7), 1.0, {"AEO": (-380.0, -1.9)}))
     assert "2 day trades, 1 up and 1 down" in out and "AEO hit the stop" in out
     assert "CRWD never reached either and was sold at 3:55" in out and "PANW (still falling at 10:00)" in out
+
+
+def test_smallest_size_is_not_skipped_by_rounding():
+    import math
+    from htmw_trader.daytrade import allocate
+    dc = {"max_per_stock_usd": 25000, "min_position_usd": 6000, "invest_pct": 0.88}
+    size = allocate(dc, {}, 98000, [{"score": 2.0, "stop_pct": 1.0}, {"score": -0.4, "stop_pct": 1.35}])[1]
+    px = 447.0
+    assert size == 6000 and math.floor(size / px) * px < 6000      # this used to be "SKIPPED: not enough cash"
+    assert math.ceil(6000 / px) * px >= 6000
