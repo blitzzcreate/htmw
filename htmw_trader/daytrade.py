@@ -52,17 +52,20 @@ def position_dollars(dc: dict, contest: dict, equity: float, n: int) -> float:
 def allocate(dc: dict, contest: dict, equity: float, picks: list[dict]) -> list[float]:
     """Dollars for each of the day's picks, scaled by confidence and risk. weight = rank score / stop %
     (a deep dip for that stock, market-driven, with a tight stop = more likely to bounce for less risk).
-    weight <= size_weight_low gets min_position_usd (~6K), >= size_weight_high gets the 25K cap, in between
-    in proportion. If the sizes add up to more than invest_pct of equity they are scaled down together."""
+    The day's best pick gets up to the 25K cap (all of it once its weight reaches size_weight_high), the others
+    less in proportion to their weight, down to min_position_usd (~6K); so the sizes are never all the same. If the sizes add up to more than invest_pct of equity they are scaled down together."""
     if not picks:
         return []
     hi = min(dc["max_per_stock_usd"], equity * contest.get("position_limit_pct", 100) / 100)
     lo = min(dc.get("min_position_usd", 0.0), hi)
     w_lo, w_hi = dc.get("size_weight_low", 0.25), dc.get("size_weight_high", 0.8)
+    ws = [float(r.get("score") or 0.0) / max(float(r.get("stop_pct") or 1.5), 0.25) for r in picks]
+    top = max(max(ws), 1e-9)
     out = []
-    for r in picks:
-        w = float(r.get("score") or 0.0) / max(float(r.get("stop_pct") or 1.5), 0.25)
-        f = min(max((w - w_lo) / max(w_hi - w_lo, 1e-9), 0.0), 1.0)
+    for w in ws:
+        # how good the setup is on its own (weak days stay smaller) x how it compares with the day's best pick
+        # (so the sizes differ: the best gets the most, the rest in proportion)
+        f = min(max((w - w_lo) / max(w_hi - w_lo, 1e-9), 0.0), 1.0) * max(w, 0.0) / top
         out.append(lo + (hi - lo) * f)
     budget = equity * dc["invest_pct"]
     floor = min(lo, budget / len(out))

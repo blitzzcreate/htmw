@@ -83,7 +83,8 @@ Settings in `config/config.yaml` under `daytrade:`. Times are New York time.
   day's low. No buys after 10:00.
 - **Size:** scaled by confidence and risk, $6K to $25K per stock (and at most 25% of equity). Weight = the
   pick's rank score / its stop %: a deep, market-driven dip with a tight stop gets near $25K, a weak one
-  with a wide stop near $6K. All picks together stay within 88% of equity.
+  with a wide stop near $6K. The day's best pick gets the most and the rest less in
+  proportion, so the sizes always differ. All picks together stay within 88% of equity.
 - **Exits:** a limit sell rests at HTMW at a small target (0.5 × the stock's average daily move, 1–4%).
   The bot sells at market if a stop is hit (0.35 × the average daily move, 0.75–2.5%). Target and stop
   come from the live yfinance price at the buy, because HTMW's own prices run about 15 minutes behind.
