@@ -1,0 +1,19 @@
+name: picks
+# Read-only: what the day trader picks for a day (default today) from the previous session's dips, what it
+# ruled out and why, and how the picks are moving today. No HTMW login, no orders, no secrets used.
+on:
+  workflow_dispatch:
+    inputs:
+      day: {description: "YYYY-MM-DD (blank = today)", default: ""}
+jobs:
+  picks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - env:
+          DAY: ${{ inputs.day }}
+        run: python -m htmw_trader daypicks ${DAY:+--day "$DAY"}

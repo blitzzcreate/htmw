@@ -9,7 +9,7 @@ import os
 import sys
 from pathlib import Path
 
-from .config import ROOT, load_config
+from .config import ROOT, load_config, reference_symbols
 from .sessions import ET, Calendar, now_et, to_et
 
 log = logging.getLogger("htmw_trader")
@@ -56,6 +56,57 @@ def cmd_scan(cfg, a):
                 plan, why = make_plan(cfg, c, cal, cand, now, a.equity, a.equity, 0)
                 out.append(plan_text(plan) + "\n" if plan else f"_{cand.symbol}: {why}_\n")
         _summary("\n".join(out))
+    return 0
+
+
+def cmd_daypicks(cfg, a):
+    """Read-only: the day trader's ranking for a day (default today) - the previous session's dips it
+    would pick, the ones it ruled out and why, and how each pick is doing today. No HTMW login."""
+    from .data import make_provider
+    from .daytrade import allocate, rank_picks
+    cal, prov = Calendar.from_config(cfg), make_provider(cfg)
+    day = dt.date.fromisoformat(a.day) if a.day else now_et().date()
+    last = cal.prev_trading_day(day)
+    dc = cfg["daytrade"]
+    syms = sorted(set(cfg["universe"]["symbols"]) | set(reference_symbols(cfg)))
+    daily = prov.daily(syms, days=dc.get("history_days", 120))
+    c = _contests(cfg, a.contest)[0]
+    cands, why = rank_picks(cfg, c, daily, last)
+    mkt = daily.get(cfg["universe"]["market_symbol"])
+    out = [f"## Day-trading picks for {day} (from the {last} session)", ""]
+    if mkt is not None and last in mkt.index:
+        i = mkt.index.get_loc(last)
+        out.append(f"Market ({cfg['universe']['market_symbol']}) on {last}: "
+                   f"{(float(mkt['close'].iloc[i]) / float(mkt['close'].iloc[i - 1]) - 1) * 100:+.2f}%\n")
+    top = cands[: dc["picks"]]
+    if len(top) < dc["min_picks"]:
+        out.append(f"**No picks:** fewer than {dc['min_picks']} stock(s) dipped {dc['min_dip_pct']}-{dc['max_dip_pct']}% "
+                   f"(up to {dc['max_dip_pct_with_market']}% with the market).\n")
+    today = {}
+    try:
+        intr = prov.intraday([p.symbol for p in cands[:12]], days=1, interval="5m")
+        for sym, df in intr.items():
+            reg = df[(df.index.time >= dt.time(9, 30)) & (df.index.time < dt.time(16, 0))] if len(df) else df
+            if len(reg):
+                today[sym] = (float(reg["open"].iloc[0]), float(reg["low"].min()), float(reg["high"].max()),
+                              float(reg["close"].iloc[-1]))
+    except Exception as e:  # noqa: BLE001
+        out.append(f"_(no intraday prices: {e})_\n")
+    sizes = allocate(dc, c, 100_000, [{"score": p.score, "stop_pct": p.stop_pct} for p in top])
+    out += ["| # | Symbol | Dip | Market-driven | Score | Target | Stop | Size on $100K | Today open / low / high / now |",
+            "|---|---|---|---|---|---|---|---|---|"]
+    for i, p in enumerate(cands[:12]):
+        t = today.get(p.symbol)
+        tt = (f"{(t[0] / p.prev_close - 1) * 100:+.1f}% / {(t[1] / p.prev_close - 1) * 100:+.1f}% / "
+              f"{(t[2] / p.prev_close - 1) * 100:+.1f}% / {(t[3] / p.prev_close - 1) * 100:+.1f}%") if t else "-"
+        size = f"${sizes[i]:,.0f}" if i < len(top) else "(not picked)"
+        out.append(f"| {i + 1} | {p.symbol} | {p.dip_pct:+.1f}% | {'yes' if p.market_driven else 'no'} | {p.score:.2f} | "
+                   f"+{p.target_pct}% | -{p.stop_pct}% | {size} | {tt} |")
+    ruled = {k: v for k, v in why.items() if v != "no dip"}
+    out += ["", f"{sum(v == 'no dip' for v in why.values())} stocks didn't dip {dc['min_dip_pct']}%+."]
+    if ruled:
+        out += ["Ruled out:"] + [f"- {k}: {v}" for k, v in sorted(ruled.items())]
+    _summary("\n".join(out))
     return 0
 
 
@@ -407,6 +458,9 @@ def main(argv=None) -> int:
     d.add_argument("--contest", default="all")
     d.add_argument("--debug-dir", default=str(ROOT / "debug"))
 
+    dp = sub.add_parser("daypicks", help="day trading: today's picks from yesterday's dips (read-only, no login)")
+    dp.add_argument("--day", default=None, help="YYYY-MM-DD (default: today in New York)")
+    dp.add_argument("--contest", default="lwhs")
     sm = sub.add_parser("summary", help="today's trades per contest, optionally emailed")
     sm.add_argument("--reports-dir", default="botstate/reports")
     sm.add_argument("--state-dir", default="botstate/state")
@@ -417,7 +471,7 @@ def main(argv=None) -> int:
     cfg = load_config(a.config)
     for kv in a.set:
         apply_override(cfg, kv)
-    return {"summary": cmd_summary, "scan": cmd_scan, "news": cmd_news, "trade": cmd_trade, "daytrade-loop": cmd_daytrade_loop, "backtest": cmd_backtest, "diagnose": cmd_diagnose}[a.cmd](cfg, a)
+    return {"summary": cmd_summary, "daypicks": cmd_daypicks, "scan": cmd_scan, "news": cmd_news, "trade": cmd_trade, "daytrade-loop": cmd_daytrade_loop, "backtest": cmd_backtest, "diagnose": cmd_diagnose}[a.cmd](cfg, a)
 
 
 if __name__ == "__main__":
