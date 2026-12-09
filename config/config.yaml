@@ -40,6 +40,7 @@ daytrade:
   bounce_pct: 0.4             # ...and only once the price is this far off the day's low with a higher low
   wait_until: "10:00"         # still falling then: no bounce today, skip it
   buy_cutoff: "10:00"         # no new buys after 10:00
+  start_now: false            # true (one run, via the workflow's "set"): buy the previous session's picks now, mid-day
   pick_from: previous         # "today" (one-off, e.g. --set daytrade.pick_from=today): start mid-day from today's drops
   start_now_cutoff: "15:00"   # ...buying them after a bounce until then
   flatten_minutes_before_close: 5    # sell everything at 15:55 New York time (12:55 on early-close days)
@@ -67,6 +68,7 @@ daydip:
   entry_fill_share_of_buffer: 0.5
 
 universe:
+  symbols_file: universe.csv   # + every S&P 500 and Nasdaq-100 stock (config/universe.csv, with sector ETFs)
   # tech core + the names from the Day Trading log (incl. non-tech "swaps" for diversification)
   symbols: [SPY, QQQ, IWM, NVDA, MU, AMD, AVGO, QCOM, AMAT, LRCX, INTC,
             GOOGL, META, AMZN, TSLA, UBER, SHOP, AAPL, MSFT, ANET,

@@ -34,6 +34,21 @@ def load_config(path: str | Path | None = None) -> dict:
     ]
     for c in cfg["contests"]:
         c["start"], c["end"] = _date(c["start"]), _date(c["end"])
+    u = cfg["universe"]
+    if u.get("symbols_file"):                  # e.g. the S&P 500 + Nasdaq-100 list, with each stock's sector ETF
+        import csv
+        listed = set(u["symbols"])
+        named = {s for syms in (u.get("sectors") or {}).values() for s in syms}
+        u.setdefault("sectors", {})
+        with open(base / u["symbols_file"] if not Path(u["symbols_file"]).is_absolute() else u["symbols_file"]) as f:
+            for r in csv.DictReader(f):
+                sym = r["symbol"].strip()
+                if sym and sym not in listed:
+                    u["symbols"].append(sym)
+                    listed.add(sym)
+                if sym and sym not in named and r.get("sector_etf"):
+                    u["sectors"].setdefault(r["sector_etf"], []).append(sym)
+                    named.add(sym)
     sector_of = {}
     for etf, syms in (cfg["universe"].get("sectors") or {}).items():
         for s in syms:

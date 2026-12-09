@@ -1,0 +1,519 @@
+symbol,name,sector_etf,index
+A,Agilent Technologies,XLV,S&P 500
+AAPL,Apple Inc.,XLK,"S&P 500, Nasdaq-100"
+ABBV,AbbVie,XLV,S&P 500
+ABNB,Airbnb,XLY,"S&P 500, Nasdaq-100"
+ABT,Abbott Laboratories,XLV,S&P 500
+ACGL,Arch Capital Group,XLF,S&P 500
+ACN,Accenture,XLK,S&P 500
+ADBE,Adobe Inc.,XLK,"S&P 500, Nasdaq-100"
+ADI,Analog Devices,XLK,"S&P 500, Nasdaq-100"
+ADM,Archer Daniels Midland,XLP,S&P 500
+ADP,Automatic Data Processing,XLI,"S&P 500, Nasdaq-100"
+ADSK,Autodesk,XLK,"S&P 500, Nasdaq-100"
+AEE,Ameren,XLU,S&P 500
+AEP,American Electric Power,XLU,"S&P 500, Nasdaq-100"
+AFL,Aflac,XLF,S&P 500
+AIG,American International Group,XLF,S&P 500
+AIZ,Assurant,XLF,S&P 500
+AJG,Arthur J. Gallagher & Co.,XLF,S&P 500
+AKAM,Akamai Technologies,XLK,S&P 500
+ALAB,Astera Labs,XLK,Nasdaq-100
+ALB,Albemarle Corporation,XLB,S&P 500
+ALGN,Align Technology,XLV,S&P 500
+ALL,Allstate,XLF,S&P 500
+ALLE,Allegion,XLI,S&P 500
+ALNY,Alnylam Pharmaceuticals,XLV,Nasdaq-100
+AMAT,Applied Materials,XLK,"S&P 500, Nasdaq-100"
+AMCR,Amcor,XLB,S&P 500
+AMD,Advanced Micro Devices,XLK,"S&P 500, Nasdaq-100"
+AME,Ametek,XLI,S&P 500
+AMGN,Amgen,XLV,"S&P 500, Nasdaq-100"
+AMP,Ameriprise Financial,XLF,S&P 500
+AMT,American Tower,XLRE,S&P 500
+AMZN,Amazon,XLY,"S&P 500, Nasdaq-100"
+ANET,Arista Networks,XLK,S&P 500
+AON,Aon plc,XLF,S&P 500
+AOS,A. O. Smith,XLI,S&P 500
+APA,APA Corporation,XLE,S&P 500
+APD,Air Products,XLB,S&P 500
+APH,Amphenol,XLK,S&P 500
+APO,Apollo Global Management,XLF,S&P 500
+APP,AppLovin,XLC,"S&P 500, Nasdaq-100"
+APTV,Aptiv,XLY,S&P 500
+ARE,Alexandria Real Estate Equities,XLRE,S&P 500
+ARES,Ares Management,XLF,S&P 500
+ARM,Arm Holdings,XLK,Nasdaq-100
+ASML,ASML Holding,XLK,Nasdaq-100
+ATO,Atmos Energy,XLU,S&P 500
+AVGO,Broadcom,XLK,"S&P 500, Nasdaq-100"
+AVY,Avery Dennison,XLB,S&P 500
+AWK,American Water Works,XLU,S&P 500
+AXON,Axon Enterprise,XLI,"S&P 500, Nasdaq-100"
+AXP,American Express,XLF,S&P 500
+AZO,AutoZone,XLY,S&P 500
+BA,Boeing,XLI,S&P 500
+BAC,Bank of America,XLF,S&P 500
+BALL,Ball Corporation,XLB,S&P 500
+BAX,Baxter International,XLV,S&P 500
+BBY,Best Buy,XLY,S&P 500
+BDX,Becton Dickinson,XLV,S&P 500
+BE,Bloom Energy,XLI,S&P 500
+BEN,Franklin Resources,XLF,S&P 500
+BF-B,Brown–Forman,XLP,S&P 500
+BG,Bunge Global,XLP,S&P 500
+BIIB,Biogen,XLV,S&P 500
+BKNG,Booking Holdings,XLY,"S&P 500, Nasdaq-100"
+BKR,Baker Hughes,XLE,"S&P 500, Nasdaq-100"
+BLK,BlackRock,XLF,S&P 500
+BMY,Bristol Myers Squibb,XLV,S&P 500
+BNY,BNY Mellon,XLF,S&P 500
+BR,Broadridge Financial Solutions,XLI,S&P 500
+BRK-B,Berkshire Hathaway,XLF,S&P 500
+BRO,Brown & Brown,XLF,S&P 500
+BSX,Boston Scientific,XLV,S&P 500
+BX,Blackstone Inc.,XLF,S&P 500
+BXP,"BXP, Inc.",XLRE,S&P 500
+C,Citigroup,XLF,S&P 500
+CAH,Cardinal Health,XLV,S&P 500
+CARR,Carrier Global,XLI,S&P 500
+CASY,Casey's,XLP,S&P 500
+CAT,Caterpillar Inc.,XLI,S&P 500
+CB,Chubb Limited,XLF,S&P 500
+CBOE,Cboe Global Markets,XLF,S&P 500
+CBRE,CBRE Group,XLRE,S&P 500
+CCEP,Coca-Cola Europacific Partners,XLP,Nasdaq-100
+CCI,Crown Castle,XLRE,S&P 500
+CCL,Carnival Corporation,XLY,S&P 500
+CDNS,Cadence Design Systems,XLK,"S&P 500, Nasdaq-100"
+CDW,CDW Corporation,XLK,S&P 500
+CEG,Constellation Energy,XLU,"S&P 500, Nasdaq-100"
+CF,CF Industries,XLB,S&P 500
+CFG,Citizens Financial Group,XLF,S&P 500
+CHD,Church & Dwight,XLP,S&P 500
+CHRW,C.H. Robinson,XLI,S&P 500
+CHTR,Charter Communications,XLC,S&P 500
+CI,Cigna,XLV,S&P 500
+CIEN,Ciena,XLK,S&P 500
+CINF,Cincinnati Financial,XLF,S&P 500
+CL,Colgate-Palmolive,XLP,S&P 500
+CLX,Clorox,XLP,S&P 500
+CMCSA,Comcast,XLC,"S&P 500, Nasdaq-100"
+CME,CME Group,XLF,S&P 500
+CMG,Chipotle Mexican Grill,XLY,S&P 500
+CMI,Cummins,XLI,S&P 500
+CMS,CMS Energy,XLU,S&P 500
+CNC,Centene Corporation,XLV,S&P 500
+CNP,CenterPoint Energy,XLU,S&P 500
+COF,Capital One,XLF,S&P 500
+COHR,Coherent Corp.,XLK,S&P 500
+COIN,Coinbase,XLF,S&P 500
+COO,Cooper Companies (The),XLV,S&P 500
+COP,ConocoPhillips,XLE,S&P 500
+COR,Cencora,XLV,S&P 500
+COST,Costco,XLP,"S&P 500, Nasdaq-100"
+CPAY,Corpay,XLF,S&P 500
+CPRT,Copart,XLI,"S&P 500, Nasdaq-100"
+CPT,Camden Property Trust,XLRE,S&P 500
+CRH,CRH plc,XLB,S&P 500
+CRL,Charles River Laboratories,XLV,S&P 500
+CRM,Salesforce,XLK,S&P 500
+CRWD,CrowdStrike,XLK,"S&P 500, Nasdaq-100"
+CRWV,CoreWeave,XLK,Nasdaq-100
+CSCO,Cisco,XLK,"S&P 500, Nasdaq-100"
+CSGP,CoStar Group,XLRE,S&P 500
+CSX,CSX Corporation,XLI,"S&P 500, Nasdaq-100"
+CTAS,Cintas,XLI,"S&P 500, Nasdaq-100"
+CTSH,Cognizant,XLK,S&P 500
+CVNA,Carvana,XLY,S&P 500
+CVS,CVS Health,XLV,S&P 500
+CVX,Chevron Corporation,XLE,S&P 500
+D,Dominion Energy,XLU,S&P 500
+DAL,Delta Air Lines,XLI,S&P 500
+DASH,DoorDash,XLY,"S&P 500, Nasdaq-100"
+DD,DuPont,XLI,S&P 500
+DDOG,Datadog,XLK,"S&P 500, Nasdaq-100"
+DE,Deere & Company,XLI,S&P 500
+DECK,Deckers Brands,XLY,S&P 500
+DELL,Dell Technologies,XLK,S&P 500
+DG,Dollar General,XLP,S&P 500
+DGX,Quest Diagnostics,XLV,S&P 500
+DHI,D. R. Horton,XLY,S&P 500
+DHR,Danaher Corporation,XLV,S&P 500
+DIS,Walt Disney Company (The),XLC,S&P 500
+DLR,Digital Realty,XLRE,S&P 500
+DLTR,Dollar Tree,XLP,S&P 500
+DOC,Healthpeak Properties,XLRE,S&P 500
+DOV,Dover Corporation,XLI,S&P 500
+DOW,Dow Inc.,XLB,S&P 500
+DPZ,Domino's,XLY,S&P 500
+DRI,Darden Restaurants,XLY,S&P 500
+DTE,DTE Energy,XLU,S&P 500
+DUK,Duke Energy,XLU,S&P 500
+DVA,DaVita,XLV,S&P 500
+DVN,Devon Energy,XLE,S&P 500
+DXCM,Dexcom,XLV,"S&P 500, Nasdaq-100"
+EBAY,eBay Inc.,XLY,S&P 500
+ECHO,EchoStar,XLC,S&P 500
+ECL,Ecolab,XLB,S&P 500
+ED,Consolidated Edison,XLU,S&P 500
+EFX,Equifax,XLI,S&P 500
+EG,Everest Group,XLF,S&P 500
+EIX,Edison International,XLU,S&P 500
+EL,Estée Lauder Companies (The),XLP,S&P 500
+ELV,Elevance Health,XLV,S&P 500
+EME,Emcor,XLI,S&P 500
+EMR,Emerson Electric,XLI,S&P 500
+EOG,EOG Resources,XLE,S&P 500
+EQIX,Equinix,XLRE,S&P 500
+EQT,EQT Corporation,XLE,S&P 500
+ERIE,Erie Indemnity,XLF,S&P 500
+ES,Eversource Energy,XLU,S&P 500
+ESS,Essex Property Trust,XLRE,S&P 500
+ETN,Eaton Corporation,XLI,S&P 500
+ETR,Entergy,XLU,S&P 500
+EVRG,Evergy,XLU,S&P 500
+EW,Edwards Lifesciences,XLV,S&P 500
+EXC,Exelon,XLU,"S&P 500, Nasdaq-100"
+EXE,Expand Energy,XLE,S&P 500
+EXPD,Expeditors International,XLI,S&P 500
+EXPE,Expedia Group,XLY,S&P 500
+EXR,Extra Space Storage,XLRE,S&P 500
+F,Ford Motor Company,XLY,S&P 500
+FANG,Diamondback Energy,XLE,"S&P 500, Nasdaq-100"
+FAST,Fastenal,XLI,"S&P 500, Nasdaq-100"
+FCX,Freeport-McMoRan,XLB,S&P 500
+FDS,FactSet,XLF,S&P 500
+FDX,FedEx,XLI,S&P 500
+FDXF,FedEx Freight,XLI,S&P 500
+FE,FirstEnergy,XLU,S&P 500
+FER,Ferrovial,XLI,Nasdaq-100
+FERG,Ferguson Enterprises,XLI,S&P 500
+FFIV,"F5, Inc.",XLK,S&P 500
+FICO,Fair Isaac,XLK,S&P 500
+FIS,Fidelity National Information Services,XLF,S&P 500
+FISV,Fiserv,XLF,S&P 500
+FITB,Fifth Third Bancorp,XLF,S&P 500
+FIX,Comfort Systems USA,XLI,S&P 500
+FLEX,Flex Ltd.,XLK,S&P 500
+FOX,Fox Corporation (Class B),XLC,S&P 500
+FOXA,Fox Corporation (Class A),XLC,S&P 500
+FRT,Federal Realty Investment Trust,XLRE,S&P 500
+FSLR,First Solar,XLK,S&P 500
+FTNT,Fortinet,XLK,"S&P 500, Nasdaq-100"
+FTV,Fortive,XLI,S&P 500
+GD,General Dynamics,XLI,S&P 500
+GDDY,GoDaddy,XLK,S&P 500
+GE,GE Aerospace,XLI,S&P 500
+GEHC,GE HealthCare,XLV,"S&P 500, Nasdaq-100"
+GEN,Gen Digital,XLK,S&P 500
+GEV,GE Vernova,XLI,S&P 500
+GILD,Gilead Sciences,XLV,"S&P 500, Nasdaq-100"
+GIS,General Mills,XLP,S&P 500
+GL,Globe Life,XLF,S&P 500
+GLW,Corning Inc.,XLK,S&P 500
+GM,General Motors,XLY,S&P 500
+GNRC,Generac,XLI,S&P 500
+GOOG,Alphabet Inc. (Class C),XLC,"S&P 500, Nasdaq-100"
+GOOGL,Alphabet Inc. (Class A),XLC,"S&P 500, Nasdaq-100"
+GPC,Genuine Parts Company,XLY,S&P 500
+GPN,Global Payments,XLF,S&P 500
+GRMN,Garmin,XLY,S&P 500
+GS,Goldman Sachs,XLF,S&P 500
+GWW,W. W. Grainger,XLI,S&P 500
+HAL,Halliburton,XLE,S&P 500
+HAS,Hasbro,XLY,S&P 500
+HBAN,Huntington Bancshares,XLF,S&P 500
+HCA,HCA Healthcare,XLV,S&P 500
+HD,Home Depot (The),XLY,S&P 500
+HIG,Hartford (The),XLF,S&P 500
+HII,Huntington Ingalls Industries,XLI,S&P 500
+HLT,Hilton Worldwide,XLY,S&P 500
+HON,Honeywell Technologies,XLI,"S&P 500, Nasdaq-100"
+HONA,Honeywell Aerospace,XLI,"S&P 500, Nasdaq-100"
+HOOD,Robinhood Markets,XLF,S&P 500
+HPE,Hewlett Packard Enterprise,XLK,S&P 500
+HPQ,HP Inc.,XLK,S&P 500
+HRL,Hormel Foods,XLP,S&P 500
+HSIC,Henry Schein,XLV,S&P 500
+HST,Host Hotels & Resorts,XLRE,S&P 500
+HSY,Hershey Company (The),XLP,S&P 500
+HUBB,Hubbell Incorporated,XLI,S&P 500
+HUM,Humana,XLV,S&P 500
+HWM,Howmet Aerospace,XLI,S&P 500
+IBKR,Interactive Brokers,XLF,S&P 500
+IBM,IBM,XLK,S&P 500
+ICE,Intercontinental Exchange,XLF,S&P 500
+IDXX,Idexx Laboratories,XLV,"S&P 500, Nasdaq-100"
+IEX,IDEX Corporation,XLI,S&P 500
+IFF,International Flavors & Fragrances,XLB,S&P 500
+ILMN,"Illumina, Inc.",XLV,S&P 500
+INCY,Incyte,XLV,S&P 500
+INTC,Intel,XLK,"S&P 500, Nasdaq-100"
+INTU,Intuit,XLK,"S&P 500, Nasdaq-100"
+INVH,Invitation Homes,XLRE,S&P 500
+IP,International Paper,XLB,S&P 500
+IQV,IQVIA,XLV,S&P 500
+IR,Ingersoll Rand,XLI,S&P 500
+IRM,Iron Mountain,XLRE,S&P 500
+ISRG,Intuitive Surgical,XLV,"S&P 500, Nasdaq-100"
+IT,Gartner,XLK,S&P 500
+ITW,Illinois Tool Works,XLI,S&P 500
+IVZ,Invesco,XLF,S&P 500
+J,Jacobs Solutions,XLI,S&P 500
+JBHT,J.B. Hunt,XLI,S&P 500
+JBL,Jabil,XLK,S&P 500
+JCI,Johnson Controls,XLI,S&P 500
+JKHY,Jack Henry & Associates,XLF,S&P 500
+JNJ,Johnson & Johnson,XLV,S&P 500
+JPM,JPMorgan Chase,XLF,S&P 500
+KDP,Keurig Dr Pepper,XLP,"S&P 500, Nasdaq-100"
+KEY,KeyCorp,XLF,S&P 500
+KEYS,Keysight Technologies,XLK,S&P 500
+KHC,Kraft Heinz,XLP,S&P 500
+KIM,Kimco Realty,XLRE,S&P 500
+KKR,KKR & Co.,XLF,S&P 500
+KLAC,KLA Corporation,XLK,"S&P 500, Nasdaq-100"
+KMB,Kimberly-Clark,XLP,S&P 500
+KMI,Kinder Morgan,XLE,S&P 500
+KO,Coca-Cola Company (The),XLP,S&P 500
+KR,Kroger,XLP,S&P 500
+L,Loews Corporation,XLF,S&P 500
+LDOS,Leidos,XLI,S&P 500
+LEN,Lennar,XLY,S&P 500
+LH,Labcorp,XLV,S&P 500
+LHX,L3Harris,XLI,S&P 500
+LII,Lennox International,XLI,S&P 500
+LIN,Linde plc,XLB,"S&P 500, Nasdaq-100"
+LITE,Lumentum,XLK,"S&P 500, Nasdaq-100"
+LLY,Lilly (Eli),XLV,S&P 500
+LMT,Lockheed Martin,XLI,S&P 500
+LNT,Alliant Energy,XLU,S&P 500
+LOW,Lowe's,XLY,S&P 500
+LRCX,Lam Research,XLK,"S&P 500, Nasdaq-100"
+LULU,Lululemon Athletica,XLY,S&P 500
+LUV,Southwest Airlines,XLI,S&P 500
+LVS,Las Vegas Sands,XLY,S&P 500
+LYB,LyondellBasell,XLB,S&P 500
+LYV,Live Nation Entertainment,XLC,S&P 500
+MA,Mastercard,XLF,S&P 500
+MAA,Mid-America Apartment Communities,XLRE,S&P 500
+MAR,Marriott International,XLY,"S&P 500, Nasdaq-100"
+MAS,Masco,XLI,S&P 500
+MCD,McDonald's,XLY,S&P 500
+MCHP,Microchip Technology,XLK,"S&P 500, Nasdaq-100"
+MCK,McKesson,XLV,S&P 500
+MCO,Moody's Corporation,XLF,S&P 500
+MDLZ,Mondelez International,XLP,"S&P 500, Nasdaq-100"
+MDT,Medtronic,XLV,S&P 500
+MELI,Mercado Libre,XLY,Nasdaq-100
+MET,MetLife,XLF,S&P 500
+META,Meta Platforms,XLC,"S&P 500, Nasdaq-100"
+MGM,MGM Resorts,XLY,S&P 500
+MKC,McCormick & Company,XLP,S&P 500
+MLM,Martin Marietta Materials,XLB,S&P 500
+MMM,3M,XLI,S&P 500
+MNST,Monster Beverage,XLP,"S&P 500, Nasdaq-100"
+MO,Altria,XLP,S&P 500
+MOS,Mosaic Company (The),XLB,S&P 500
+MPC,Marathon Petroleum,XLE,S&P 500
+MPWR,Monolithic Power Systems,XLK,"S&P 500, Nasdaq-100"
+MRK,Merck & Co.,XLV,S&P 500
+MRNA,Moderna,XLV,"S&P 500, Nasdaq-100"
+MRSH,Marsh McLennan,XLF,S&P 500
+MRVL,Marvell Technology,XLK,"S&P 500, Nasdaq-100"
+MS,Morgan Stanley,XLF,S&P 500
+MSCI,MSCI,XLF,S&P 500
+MSFT,Microsoft,XLK,"S&P 500, Nasdaq-100"
+MSI,Motorola Solutions,XLK,S&P 500
+MSTR,MicroStrategy,XLK,Nasdaq-100
+MTB,M&T Bank,XLF,S&P 500
+MTD,Mettler Toledo,XLV,S&P 500
+MU,Micron Technology,XLK,"S&P 500, Nasdaq-100"
+NBIS,Nebius Group,XLK,Nasdaq-100
+NCLH,Norwegian Cruise Line Holdings,XLY,S&P 500
+NDAQ,"Nasdaq, Inc.",XLF,S&P 500
+NDSN,Nordson Corporation,XLI,S&P 500
+NEE,NextEra Energy,XLU,S&P 500
+NEM,Newmont,XLB,S&P 500
+NFLX,Netflix,XLC,"S&P 500, Nasdaq-100"
+NI,NiSource,XLU,S&P 500
+NKE,"Nike, Inc.",XLY,S&P 500
+NOC,Northrop Grumman,XLI,S&P 500
+NOW,ServiceNow,XLK,S&P 500
+NRG,NRG Energy,XLU,S&P 500
+NSC,Norfolk Southern,XLI,S&P 500
+NTAP,NetApp,XLK,S&P 500
+NTRS,Northern Trust,XLF,S&P 500
+NUE,Nucor,XLB,S&P 500
+NVDA,Nvidia,XLK,"S&P 500, Nasdaq-100"
+NVR,"NVR, Inc.",XLY,S&P 500
+NWS,News Corp (Class B),XLC,S&P 500
+NWSA,News Corp (Class A),XLC,S&P 500
+NXPI,NXP Semiconductors,XLK,"S&P 500, Nasdaq-100"
+O,Realty Income,XLRE,S&P 500
+ODFL,Old Dominion,XLI,"S&P 500, Nasdaq-100"
+OKE,Oneok,XLE,S&P 500
+OKTA,"Okta, Inc.",XLK,S&P 500
+OMC,Omnicom Group,XLC,S&P 500
+ON,ON Semiconductor,XLK,S&P 500
+ORCL,Oracle Corporation,XLK,S&P 500
+ORLY,O'Reilly Automotive,XLY,"S&P 500, Nasdaq-100"
+OTIS,Otis Worldwide,XLI,S&P 500
+OXY,Occidental Petroleum,XLE,S&P 500
+P,Everpure,XLK,S&P 500
+PANW,Palo Alto Networks,XLK,"S&P 500, Nasdaq-100"
+PAYX,Paychex,XLI,"S&P 500, Nasdaq-100"
+PCAR,Paccar,XLI,"S&P 500, Nasdaq-100"
+PCG,PG&E Corporation,XLU,S&P 500
+PDD,PDD Holdings,XLK,Nasdaq-100
+PEG,Public Service Enterprise Group,XLU,S&P 500
+PEP,PepsiCo,XLP,"S&P 500, Nasdaq-100"
+PFE,Pfizer,XLV,S&P 500
+PFG,Principal Financial Group,XLF,S&P 500
+PG,Procter & Gamble,XLP,S&P 500
+PGR,Progressive Corporation,XLF,S&P 500
+PH,Parker Hannifin,XLI,S&P 500
+PHM,PulteGroup,XLY,S&P 500
+PKG,Packaging Corporation of America,XLB,S&P 500
+PLD,Prologis,XLRE,S&P 500
+PLTR,Palantir Technologies,XLK,"S&P 500, Nasdaq-100"
+PM,Philip Morris International,XLP,S&P 500
+PNC,PNC Financial Services,XLF,S&P 500
+PNR,Pentair,XLI,S&P 500
+PNW,Pinnacle West Capital,XLU,S&P 500
+PODD,Insulet Corporation,XLV,S&P 500
+PPG,PPG Industries,XLB,S&P 500
+PPL,PPL Corporation,XLU,S&P 500
+PRU,Prudential Financial,XLF,S&P 500
+PSA,Public Storage,XLRE,S&P 500
+PSX,Phillips 66,XLE,S&P 500
+PTC,PTC Inc.,XLK,S&P 500
+PWR,Quanta Services,XLI,S&P 500
+PYPL,PayPal,XLF,"S&P 500, Nasdaq-100"
+Q,Qnity Electronics,XLK,S&P 500
+QCOM,Qualcomm,XLK,"S&P 500, Nasdaq-100"
+RCL,Royal Caribbean Group,XLY,S&P 500
+RDDT,Reddit,XLC,S&P 500
+REG,Regency Centers,XLRE,S&P 500
+REGN,Regeneron Pharmaceuticals,XLV,"S&P 500, Nasdaq-100"
+RF,Regions Financial Corporation,XLF,S&P 500
+RJF,Raymond James Financial,XLF,S&P 500
+RKLB,Rocket Lab,XLI,Nasdaq-100
+RKT,Rocket Companies,XLF,S&P 500
+RL,Ralph Lauren Corporation,XLY,S&P 500
+RMD,ResMed,XLV,S&P 500
+ROK,Rockwell Automation,XLI,S&P 500
+ROL,"Rollins, Inc.",XLI,S&P 500
+ROP,Roper Technologies,XLK,"S&P 500, Nasdaq-100"
+ROST,Ross Stores,XLY,"S&P 500, Nasdaq-100"
+RSG,Republic Services,XLI,S&P 500
+RTX,RTX Corporation,XLI,S&P 500
+RVTY,Revvity,XLV,S&P 500
+SBAC,SBA Communications,XLRE,S&P 500
+SBUX,Starbucks,XLY,"S&P 500, Nasdaq-100"
+SCHW,Charles Schwab Corporation,XLF,S&P 500
+SHOP,Shopify,XLK,Nasdaq-100
+SHW,Sherwin-Williams,XLB,S&P 500
+SJM,J.M. Smucker Company (The),XLP,S&P 500
+SKYD,Skydance,XLC,S&P 500
+SLB,Schlumberger,XLE,S&P 500
+SMCI,Supermicro,XLK,S&P 500
+SN,SharkNinja,XLY,S&P 500
+SNA,Snap-on,XLI,S&P 500
+SNDK,Sandisk,XLK,"S&P 500, Nasdaq-100"
+SNPS,Synopsys,XLK,"S&P 500, Nasdaq-100"
+SO,Southern Company,XLU,S&P 500
+SOLV,Solventum,XLV,S&P 500
+SPCX,SpaceX,XLC,Nasdaq-100
+SPG,Simon Property Group,XLRE,S&P 500
+SPGI,S&P Global,XLF,S&P 500
+SRE,Sempra,XLU,S&P 500
+STE,Steris,XLV,S&P 500
+STLD,Steel Dynamics,XLB,S&P 500
+STT,State Street Corporation,XLF,S&P 500
+STX,Seagate Technology,XLK,"S&P 500, Nasdaq-100"
+STZ,Constellation Brands,XLP,S&P 500
+SW,Smurfit Westrock,XLB,S&P 500
+SWK,Stanley Black & Decker,XLI,S&P 500
+SWKS,Skyworks Solutions,XLK,S&P 500
+SYF,Synchrony Financial,XLF,S&P 500
+SYK,Stryker Corporation,XLV,S&P 500
+SYY,Sysco,XLP,S&P 500
+T,AT&T,XLC,S&P 500
+TDG,TransDigm Group,XLI,S&P 500
+TDY,Teledyne Technologies,XLK,S&P 500
+TEL,TE Connectivity,XLK,S&P 500
+TER,Teradyne,XLK,"S&P 500, Nasdaq-100"
+TFC,Truist Financial,XLF,S&P 500
+TGT,Target Corporation,XLP,S&P 500
+TJX,TJX Companies,XLY,S&P 500
+TKO,TKO Group Holdings,XLC,S&P 500
+TMO,Thermo Fisher Scientific,XLV,S&P 500
+TMUS,T-Mobile US,XLC,"S&P 500, Nasdaq-100"
+TPL,Texas Pacific Land Corporation,XLE,S&P 500
+TPR,"Tapestry, Inc.",XLY,S&P 500
+TRGP,Targa Resources,XLE,S&P 500
+TRI,Thomson Reuters,XLK,Nasdaq-100
+TRMB,Trimble Inc.,XLK,S&P 500
+TROW,T. Rowe Price,XLF,S&P 500
+TRV,Travelers Companies (The),XLF,S&P 500
+TSCO,Tractor Supply,XLY,S&P 500
+TSLA,"Tesla, Inc.",XLY,"S&P 500, Nasdaq-100"
+TSN,Tyson Foods,XLP,S&P 500
+TT,Trane Technologies,XLI,S&P 500
+TTWO,Take-Two Interactive,XLC,"S&P 500, Nasdaq-100"
+TWLO,Twilio,XLK,S&P 500
+TXN,Texas Instruments,XLK,"S&P 500, Nasdaq-100"
+TXT,Textron,XLI,S&P 500
+TYL,Tyler Technologies,XLK,S&P 500
+UAL,United Airlines Holdings,XLI,S&P 500
+UBER,Uber,XLI,S&P 500
+UDR,"UDR, Inc.",XLRE,S&P 500
+UHS,Universal Health Services,XLV,S&P 500
+ULTA,Ulta Beauty,XLY,S&P 500
+UNH,UnitedHealth Group,XLV,S&P 500
+UNP,Union Pacific Corporation,XLI,S&P 500
+UPS,United Parcel Service,XLI,S&P 500
+URI,United Rentals,XLI,S&P 500
+USB,U.S. Bancorp,XLF,S&P 500
+V,Visa Inc.,XLF,S&P 500
+VEEV,Veeva Systems,XLV,S&P 500
+VICI,Vici Properties,XLRE,S&P 500
+VLO,Valero Energy,XLE,S&P 500
+VLTO,Veralto,XLI,S&P 500
+VMC,Vulcan Materials Company,XLB,S&P 500
+VMRK,Vivmark Residential,XLRE,S&P 500
+VRSK,Verisk Analytics,XLI,S&P 500
+VRSN,Verisign,XLK,S&P 500
+VRT,Vertiv,XLI,S&P 500
+VRTX,Vertex Pharmaceuticals,XLV,"S&P 500, Nasdaq-100"
+VST,Vistra Corp.,XLU,S&P 500
+VTR,Ventas,XLRE,S&P 500
+VTRS,Viatris,XLV,S&P 500
+VYLR,Vylor,XLP,S&P 500
+VZ,Verizon,XLC,S&P 500
+WAB,Wabtec,XLI,S&P 500
+WAT,Waters Corporation,XLV,S&P 500
+WDAY,"Workday, Inc.",XLK,"S&P 500, Nasdaq-100"
+WDC,Western Digital,XLK,"S&P 500, Nasdaq-100"
+WEC,WEC Energy Group,XLU,S&P 500
+WELL,Welltower,XLRE,S&P 500
+WFC,Wells Fargo,XLF,S&P 500
+WM,Waste Management,XLI,S&P 500
+WMB,Williams Companies,XLE,S&P 500
+WMT,Walmart,XLP,"S&P 500, Nasdaq-100"
+WRB,W. R. Berkley Corporation,XLF,S&P 500
+WSM,"Williams-Sonoma, Inc.",XLY,S&P 500
+WST,West Pharmaceutical Services,XLV,S&P 500
+WTW,Willis Towers Watson,XLF,S&P 500
+WY,Weyerhaeuser,XLRE,S&P 500
+WYNN,Wynn Resorts,XLY,S&P 500
+XEL,Xcel Energy,XLU,"S&P 500, Nasdaq-100"
+XOM,ExxonMobil,XLE,S&P 500
+XYL,Xylem Inc.,XLI,S&P 500
+XYZ,"Block, Inc.",XLF,S&P 500
+YUM,Yum! Brands,XLY,S&P 500
+ZBH,Zimmer Biomet,XLV,S&P 500
+ZBRA,Zebra Technologies,XLK,S&P 500
+ZTS,Zoetis,XLV,S&P 500

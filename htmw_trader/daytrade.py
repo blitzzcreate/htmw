@@ -232,7 +232,8 @@ class DayTrader(Engine):
                 log.warning("market news failed: %s", e)
         self.reconcile_day(acct)
         self.record_fills()
-        start_now = self.dc.get("pick_from", "previous") == "today"
+        # start now (mid-day): pick_from=today ranks today's drops; start_now=true ranks the previous session's
+        start_now = self.dc.get("pick_from", "previous") == "today" or bool(self.dc.get("start_now"))
         cutoff = self.dc["start_now_cutoff"] if start_now else self.dc["buy_cutoff"]
         if start_now and day["picked"] and not any(r["status"] in ("pending", "bought") for r in day["picks"]):
             day["picked"] = False            # a mid-day start replaces a morning with no trades
@@ -294,7 +295,7 @@ class DayTrader(Engine):
         # "today": a mid-day start - rank today's drops so far (today's partial daily bar) and buy each one only
         # after it bounces; the buy window for those picks is stored with the day so later runs keep it
         last = self.today if intraday else self.cal.prev_trading_day(self.today)
-        if intraday:
+        if intraday or dc.get("start_now"):
             self.day.update(buy_cutoff=dc["start_now_cutoff"], wait_until=dc["start_now_cutoff"])
         cands, _ = rank_picks(self.cfg, self.contest, daily, last)
         self.load_prices([p.symbol for p in cands[: dc["picks"] * 3]])
