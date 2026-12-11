@@ -1,27 +1,6 @@
 {
-  "positions": {
-    "MET": {
-      "symbol": "MET",
-      "status": "open",
-      "shares": 226,
-      "planned_shares": 226,
-      "add_shares": 0,
-      "limit_price": 90.45249938964844,
-      "ref_price": 90.45249938964844,
-      "entry_price": 90.45249938964844,
-      "target": 91.85,
-      "stop": 89.48,
-      "target_pct": 1.54,
-      "stop_pct": 1.08,
-      "entry_day": "2026-12-11",
-      "opened": "2026-12-11T09:51:28.891296-05:00",
-      "time_stop": "2026-12-11",
-      "day_trade": true,
-      "legs_placed": true,
-      "leg_shares": 226
-    }
-  },
-  "orders_placed": 52,
+  "positions": {},
+  "orders_placed": 53,
   "history": [
     {
       "symbol": "AMD",
@@ -464,6 +443,30 @@
       "closed": "2026-12-11T12:12:19.675376-05:00",
       "exit_reason": "target hit",
       "exit_price": 198.2550048828125
+    },
+    {
+      "symbol": "MET",
+      "status": "closing",
+      "shares": 226,
+      "planned_shares": 226,
+      "add_shares": 0,
+      "limit_price": 90.45249938964844,
+      "ref_price": 90.45249938964844,
+      "entry_price": 90.45249938964844,
+      "target": 91.85,
+      "stop": 89.48,
+      "target_pct": 1.54,
+      "stop_pct": 1.08,
+      "entry_day": "2026-12-11",
+      "opened": "2026-12-11T09:51:28.891296-05:00",
+      "time_stop": "2026-12-11",
+      "day_trade": true,
+      "legs_placed": true,
+      "leg_shares": 226,
+      "status_reason": "stop hit (89.43 <= 89.48)",
+      "closed": "2026-12-11T14:35:25.292418-05:00",
+      "exit_reason": "stop hit (89.43 <= 89.48)",
+      "exit_price": 89.42500305175781
     }
   ],
   "seen_fills": [
@@ -517,9 +520,10 @@
     "684dda92-34f4-4293-9a06-329cc2545de6",
     "487c71a6-cc74-435d-b8fe-2fd1d913a65a",
     "93e51a22-08d9-4631-8dd0-b637baf34862",
-    "8a27d8f0-ce78-4617-8a3f-9c64b9b87263"
+    "8a27d8f0-ce78-4617-8a3f-9c64b9b87263",
+    "2bb042bb-d064-47b2-be0d-a096fa715de2"
   ],
-  "trades_filled": 40,
+  "trades_filled": 41,
   "day": {
     "date": "2026-12-11",
     "picked": true,
