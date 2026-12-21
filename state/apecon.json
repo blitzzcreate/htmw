@@ -1,26 +1,5 @@
 {
-  "positions": {
-    "NKE": {
-      "symbol": "NKE",
-      "status": "open",
-      "shares": 768,
-      "planned_shares": 768,
-      "add_shares": 0,
-      "limit_price": 31.70680046081543,
-      "ref_price": 31.70680046081543,
-      "entry_price": 31.70680046081543,
-      "target": 32.27,
-      "stop": 31.31,
-      "target_pct": 1.79,
-      "stop_pct": 1.25,
-      "entry_day": "2026-12-21",
-      "opened": "2026-12-21T09:30:37.608691-05:00",
-      "time_stop": "2026-12-21",
-      "day_trade": true,
-      "legs_placed": true,
-      "leg_shares": 768
-    }
-  },
+  "positions": {},
   "orders_placed": 109,
   "history": [
     {
@@ -983,6 +962,29 @@
       "closed": "2026-12-21T10:16:11.433624-05:00",
       "exit_reason": "target hit",
       "exit_price": 177.32000732421875
+    },
+    {
+      "symbol": "NKE",
+      "status": "open",
+      "shares": 768,
+      "planned_shares": 768,
+      "add_shares": 0,
+      "limit_price": 31.70680046081543,
+      "ref_price": 31.70680046081543,
+      "entry_price": 31.70680046081543,
+      "target": 32.27,
+      "stop": 31.31,
+      "target_pct": 1.79,
+      "stop_pct": 1.25,
+      "entry_day": "2026-12-21",
+      "opened": "2026-12-21T09:30:37.608691-05:00",
+      "time_stop": "2026-12-21",
+      "day_trade": true,
+      "legs_placed": true,
+      "leg_shares": 768,
+      "closed": "2026-12-21T14:24:26.492791-05:00",
+      "exit_reason": "target hit",
+      "exit_price": 32.35499954223633
     }
   ],
   "seen_fills": [
@@ -1079,9 +1081,11 @@
     "46a1278c-03b7-4d1d-9d6d-4cbae93d095d",
     "a0d18479-1477-4e6a-88bf-88f19cc2571a",
     "e96a503f-32ac-411d-8f4a-25b688a7fca9",
-    "14d00481-821d-4742-93a8-eadd0413c3e1"
+    "14d00481-821d-4742-93a8-eadd0413c3e1",
+    "730c5a51-22ca-4e5c-b10d-84ceecd5b2d1",
+    "3672ed30-08a0-4722-b30b-3afb63dbdcfa"
   ],
-  "trades_filled": 83,
+  "trades_filled": 85,
   "day": {
     "date": "2026-12-21",
     "picked": true,
