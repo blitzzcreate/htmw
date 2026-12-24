@@ -1262,9 +1262,11 @@
     "fc44b428-eb23-40c7-be34-0a48b11f30db",
     "c71d052c-f94b-4689-a579-bd0694922795",
     "7d472be0-9e24-424a-87ef-57ed5a6d24c0",
-    "a21bb500-b72c-4d45-affa-06fcd9282497"
+    "a21bb500-b72c-4d45-affa-06fcd9282497",
+    "dcdb8253-2ee8-4e02-b256-80b81e7c1b16",
+    "effc4635-4f38-40f0-a8f2-0ff4a0b41988"
   ],
-  "trades_filled": 97,
+  "trades_filled": 99,
   "day": {
     "date": "2026-12-24",
     "picked": true,
