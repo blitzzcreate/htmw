@@ -1387,9 +1387,9 @@
         "score": 1.62,
         "target_pct": 1.36,
         "stop_pct": 0.95,
-        "status": "pending",
+        "status": "skipped",
         "when": "wait",
-        "why": "market news is risk-off"
+        "why": "no good entry by 10:00"
       },
       {
         "symbol": "EQT",
@@ -1403,9 +1403,9 @@
         "score": 1.19,
         "target_pct": 1.51,
         "stop_pct": 1.06,
-        "status": "pending",
+        "status": "skipped",
         "when": "wait",
-        "why": "market news is risk-off"
+        "why": "no good entry by 10:00"
       },
       {
         "symbol": "CHD",
@@ -1419,9 +1419,9 @@
         "score": 1.18,
         "target_pct": 1.0,
         "stop_pct": 0.75,
-        "status": "pending",
+        "status": "skipped",
         "when": "wait",
-        "why": "market news is risk-off"
+        "why": "no good entry by 10:00"
       },
       {
         "symbol": "STZ",
@@ -1435,9 +1435,9 @@
         "score": 0.88,
         "target_pct": 1.26,
         "stop_pct": 0.88,
-        "status": "pending",
+        "status": "skipped",
         "when": "wait",
-        "why": "market news is risk-off"
+        "why": "no good entry by 10:00"
       }
     ],
     "equity_at_open": 98310.33,
