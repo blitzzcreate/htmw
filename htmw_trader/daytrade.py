@@ -1,6 +1,6 @@
 """Day trading (config `strategy: day`).
 
-Before the open: pick the 3-4 best dips from the previous session (stocks that fell for reasons that
+Before the open: pick the best dips (daytrade.picks, 10) from the previous session (stocks that fell for reasons that
 don't last: a falling market or sector, not their own bad news). At the open: buy them in size (up to
 $25K each). If the news or the open looks shaky, wait for the stock to stop falling first. During the
 day: a resting limit sell at a small target, a tight stop watched by the bot. Before the close: sell

@@ -5,10 +5,10 @@
 strategy: day
 
 daytrade:
-  picks: 4                    # stocks bought each morning (3-4)
+  picks: 10                   # stocks bought each morning (was 4)
   min_picks: 1                # fewer clean dips than this: no trades that day
   max_per_stock_usd: 25000
-  invest_pct: 0.88            # of equity across the picks (4 x 22K on 100K; 3 picks: 25K each)
+  invest_pct: 0.88            # of equity across the picks (10 picks on 100K: about 6-15K each)
   cash_reserve_pct: 0.02
   min_position_usd: 6000      # sizes scale with confidence and risk, between this and max_per_stock_usd:
   size_weight_low: 0.25       #   weight = rank score / stop %; this weight or less gets min_position_usd,
