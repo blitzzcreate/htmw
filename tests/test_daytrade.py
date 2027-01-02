@@ -133,9 +133,9 @@ def test_everything_sold_before_the_close(dcfg, mkt, tmp_path):
     out, st, b = _pass(dcfg, daily, intra, tmp_path, at(9, 31), prices)
     assert "selling MSFT" in out and "MSFT" not in b.account().positions      # not today's day trade
     assert "NVDA" in b.account().positions
-    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(15, 50), prices)
-    assert "end of day" not in out and "NVDA" in b.account().positions        # still trading at 15:50
-    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(15, 55), prices)
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(15, 35), prices)
+    assert "end of day" not in out and "NVDA" in b.account().positions        # still trading at 15:35
+    out, st, b = _pass(dcfg, daily, intra, tmp_path, at(15, 40), prices)      # 25 stocks: selling starts 15:40
     assert "end of day" in out
     assert not b.account().positions and not b.open_orders()
     # after the close: no orders at all
@@ -312,7 +312,7 @@ def test_email_analysis(tmp_path):
     (tmp_path / "x.json").write_text(json.dumps({"history": hist, "day": {"date": day, "picks": picks}}))
     out = " ".join(analysis(tmp_path, "x", __import__("datetime").date(2026, 12, 7), 1.0, {"AEO": (-380.0, -1.9)}))
     assert "2 day trades, 1 up and 1 down" in out and "AEO hit the stop" in out
-    assert "CRWD never reached either and was sold at 3:55" in out and "PANW (still falling at 10:00)" in out
+    assert "CRWD never reached either and was sold at the close" in out and "PANW (still falling at 10:00)" in out
 
 
 def test_smallest_size_is_not_skipped_by_rounding():

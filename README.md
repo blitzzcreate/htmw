@@ -76,7 +76,7 @@ Settings in `config/config.yaml` under `daytrade:`. Times are New York time.
 
 - **9:00–9:20, before the open:** ranks the previous session's dips in the S&P 500 and Nasdaq-100 (down 2–7%, or up to 10% when its sector
   or the market fell too) by how big the drop was for that stock, using its average daily move. It picks the
-  top 10 (`picks`). Bad news or earnings don't rule a stock out, because everything is sold the same day. They lower
+  top 25 (`picks`). Bad news or earnings don't rule a stock out, because everything is sold the same day. They lower
   its rank, and the bot waits for a bounce before buying it.
 - **9:20–10:00, checks every minute:** buys clean dips at the open. A pick with bad news, a further drop
   before the open, or a risk-off market is bought only after it shows a higher low and a bounce off the
@@ -89,7 +89,7 @@ Settings in `config/config.yaml` under `daytrade:`. Times are New York time.
   The bot sells at market if a stop is hit (0.35 × the average daily move, 0.75–2.5%). Target and stop
   come from the live yfinance price at the buy, because HTMW's own prices run about 15 minutes behind.
 - **Between 10:00 and 3:40:** one check every 5 minutes for the stops.
-- **3:40–4:02, checks every minute:** at **3:55** it cancels every order and sells every position,
+- **3:40–4:02, checks every minute:** at **3:40** it cancels every order and starts selling every position (25 stocks in 2 accounts take ~12 minutes, so all are sold by ~3:55),
   including ones it didn't buy. Nothing is held overnight. Anything that is somehow still held is sold at
   the next open.
 - Workflow `daytrade.yml` (the 20-minute `trade.yml` engine is idle in day mode). Set `strategy: swing`

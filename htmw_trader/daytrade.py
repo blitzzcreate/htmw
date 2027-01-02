@@ -302,14 +302,15 @@ class DayTrader(Engine):
         if intraday or dc.get("start_now"):
             self.day.update(buy_cutoff=dc["start_now_cutoff"], wait_until=dc["start_now_cutoff"])
         cands, _ = rank_picks(self.cfg, self.contest, daily, last)
-        self.load_prices([p.symbol for p in cands[: dc["picks"] * 3]])
+        n_look = dc.get("news_candidates", dc["picks"] * 3)   # how many of the best dips get a news check
+        self.load_prices([p.symbol for p in cands[:n_look]])
         risk_off = bool(self.market_view and self.market_view.risk_off)
         # Nothing is ruled out for bad news or earnings: everything is sold by the close, so the question is
         # only whether it bounces today. Bad news lowers a dip's rank and means waiting for the bounce to show.
         held = [r for r in self.day["picks"] if r["status"] == "bought"]
         cands = [p for p in cands if p.symbol not in acct.positions and not self.pick_rec(p.symbol)]
         scored = []
-        for p in cands[: dc["picks"] * 3]:
+        for p in cands[:n_look]:
             wait, score = [], p.score
             if self.news is not None and self.news.enabled:
                 try:

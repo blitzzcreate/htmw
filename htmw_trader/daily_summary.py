@@ -126,7 +126,7 @@ def analysis(state_dir: Path, key: str, day: dt.date, fee: float = 0.0,
         if by["stop"]:
             parts.append(f"{', '.join(by['stop'])} hit the stop")
         if by["close"]:
-            parts.append(f"{', '.join(by['close'])} never reached either and {'was' if len(by['close']) == 1 else 'were'} sold at 3:55")
+            parts.append(f"{', '.join(by['close'])} never reached either and {'was' if len(by['close']) == 1 else 'were'} sold at the close")
         joined = "; ".join(parts)
         out.append(joined[:1].upper() + joined[1:] + ".")
         best, worst = max(rows, key=lambda r: r[1]), min(rows, key=lambda r: r[1])
